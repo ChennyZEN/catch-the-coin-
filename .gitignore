@@ -4,3 +4,5 @@ dist/
 Itch-build/
 *.zip
 audit-report.json
+audit/
+report.html

@@ -962,7 +962,8 @@ function syncMusic() {
       state === "skins" ||
       state === "howto" ||
       state === "stats" ||
-      state === "settings"
+      state === "settings" ||
+      state === "progress" // [audit] anche Progressi ha la musica del menu
     )
       wanted = MUSIC.menu;
     else if (state === "countdown" || state === "playing") wanted = MUSIC.game;
@@ -1031,9 +1032,10 @@ const RAIN = Array.from({ length: 45 }, () => ({
   l: 10 + Math.random() * 12
 }));
 
-function drawTheme(idx, alpha) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
+// [audit] i gradienti non cambiano mai: si creano una volta sola invece che a ogni frame
+const THEME_GRADS = [];
+function themeGradient(idx) {
+  if (THEME_GRADS[idx]) return THEME_GRADS[idx];
   const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
   if (idx === 0) {
     g.addColorStop(0, "#10002b");
@@ -1048,7 +1050,14 @@ function drawTheme(idx, alpha) {
     g.addColorStop(0.6, "#2d2a4a");
     g.addColorStop(1, "#3a3358");
   }
-  ctx.fillStyle = g;
+  THEME_GRADS[idx] = g;
+  return g;
+}
+
+function drawTheme(idx, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = themeGradient(idx);
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   if (idx === 0) {
@@ -1566,6 +1575,7 @@ function buildWavePlan() {
   let path = choosePath(rows);
   if (!path) {
     // non dovrebbe succedere: si ripiega sul muro
+    if (DEBUG) console.warn("wave fallback: pattern", id, "senza percorso sicuro"); // [audit]
     id = "wall";
     built = buildWall();
     rows = built.rows;
@@ -1808,6 +1818,13 @@ function burst(x, y, color, n, power = 160) {
 function popup(x, y, text, color) {
   popups.push({ x, y, text, color, life: 0.7, max: 0.7 });
 }
+// [audit] toglie gli elementi esauriti senza creare un nuovo array (stesso ordine di .filter)
+function pruneDead(arr) {
+  let n = 0;
+  for (let i = 0; i < arr.length; i++) if (arr[i].life > 0) arr[n++] = arr[i];
+  arr.length = n;
+  return arr;
+}
 function updateEffects(dt) {
   for (const p of particles) {
     p.vy += (p.g === undefined ? 500 : p.g) * dt;
@@ -1815,19 +1832,19 @@ function updateEffects(dt) {
     p.y += p.vy * dt;
     p.life -= dt;
   }
-  particles = particles.filter((p) => p.life > 0);
+  pruneDead(particles);
   for (const tx of popups) {
     tx.y -= 50 * dt;
     tx.life -= dt;
   }
-  popups = popups.filter((tx) => tx.life > 0);
+  pruneDead(popups);
   for (const ts of toasts) ts.life -= dt;
-  toasts = toasts.filter((ts) => ts.life > 0);
+  pruneDead(toasts);
   for (const r of rings) {
     r.life -= dt;
     r.r += 140 * dt;
   }
-  rings = rings.filter((r) => r.life > 0);
+  pruneDead(rings);
   shake = Math.max(0, shake - 25 * dt);
   flash = Math.max(0, flash - 2.5 * dt);
   goFlash = Math.max(0, goFlash - dt);
@@ -2039,6 +2056,7 @@ el.installBtn.addEventListener("click", async () => {
   el.installBtn.blur();
 });
 
+let swUpdateReady = false; // [audit] nuova versione pronta (vedi reloadIfUpdated)
 const IS_LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if ("serviceWorker" in navigator) {
   if (location.search.includes("nopwa")) {
@@ -2052,6 +2070,21 @@ if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     });
+    // [audit] se una nuova versione prende il controllo mentre il gioco è aperto,
+    // la pagina si ricarica appena si è nel menu principale (mai durante una partita),
+    // così HTML e JS sono sempre della stessa versione
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController) return; // prima installazione: niente da allineare
+      swUpdateReady = true;
+      reloadIfUpdated();
+    });
+  }
+}
+function reloadIfUpdated() {
+  if (swUpdateReady && state === "menu") {
+    swUpdateReady = false;
+    location.reload();
   }
 }
 
@@ -2072,6 +2105,7 @@ function syncScreens() {
   for (const key in map) map[key].classList.toggle("hidden", state !== key);
   el.pauseBtn.classList.toggle("hidden", state !== "playing");
   if (state === "menu") refreshModeUI();
+  if (state === "menu") reloadIfUpdated(); // [audit]
   if (state === "skins") renderSkins();
   if (state === "stats") renderStats();
   if (state === "progress") progressHook("render"); // [v1.7.1]
@@ -2582,15 +2616,39 @@ function drawWind() {
 }
 
 // [v1.7.0] notte: buio attorno al personaggio, ma tutto resta leggibile grazie agli aloni
+// [audit] gradienti della notte in cache (centrati in 0,0): si spostano con translate
+// e l'intensità (nightAmt) si applica con globalAlpha. Stesso risultato, meno lavoro per frame.
+const NIGHT_GRADS = {};
+function nightGradient(R) {
+  const key = "dark" + R;
+  if (!NIGHT_GRADS[key]) {
+    const g = ctx.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
+    g.addColorStop(0, "rgba(3, 4, 40, 0)");
+    g.addColorStop(1, "rgba(3, 4, 40, " + CONFIG.nightDark + ")");
+    NIGHT_GRADS[key] = g;
+  }
+  return NIGHT_GRADS[key];
+}
+function haloGradient(col, rad) {
+  const key = col + "/" + rad;
+  if (!NIGHT_GRADS[key]) {
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, rad);
+    g.addColorStop(0, "rgba(" + col + ", 0.75)");
+    g.addColorStop(1, "rgba(" + col + ", 0)");
+    NIGHT_GRADS[key] = g;
+  }
+  return NIGHT_GRADS[key];
+}
 function drawNight() {
   const cx = player.x + player.w / 2;
   const cy = player.y + player.h / 2;
   const R = CONFIG.nightLight * (feverActive() ? 1.25 : 1);
-  const g = ctx.createRadialGradient(cx, cy, R * 0.45, cx, cy, R);
-  g.addColorStop(0, "rgba(3, 4, 40, 0)");
-  g.addColorStop(1, "rgba(3, 4, 40, " + CONFIG.nightDark * nightAmt + ")");
-  ctx.fillStyle = g;
-  ctx.fillRect(-40, -40, canvas.width + 80, canvas.height + 80);
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * nightAmt;
+  ctx.translate(cx, cy);
+  ctx.fillStyle = nightGradient(R);
+  ctx.fillRect(-40 - cx, -40 - cy, canvas.width + 80, canvas.height + 80);
+  ctx.translate(-cx, -cy);
 
   for (const it of items) {
     if (it.delay > 0) continue;
@@ -2600,24 +2658,28 @@ function drawNight() {
     if (it.bad) col = it.kind === "zig" ? "155, 240, 0" : "255, 40, 80";
     else if (it.power) col = "200, 160, 255";
     const rad = it.bad ? 18 : 15;
-    const hg = ctx.createRadialGradient(x, y, 1, x, y, rad);
-    hg.addColorStop(0, "rgba(" + col + ", " + 0.75 * nightAmt + ")");
-    hg.addColorStop(1, "rgba(" + col + ", 0)");
-    ctx.fillStyle = hg;
-    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    ctx.translate(x, y);
+    ctx.fillStyle = haloGradient(col, rad);
+    ctx.fillRect(-rad, -rad, rad * 2, rad * 2);
+    ctx.translate(-x, -y);
   }
+  ctx.globalAlpha = a0;
 }
 
 // [v1.7.0] barra della frenesia in alto e bordi dorati
+let feverBarGrad = null; // [audit] creati una volta sola
+let feverEdgeGrad = null;
 function drawFeverUI() {
   const w = canvas.width;
   ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
   ctx.fillRect(0, 0, w, 6);
   if (feverMeter > 0) {
-    const g = ctx.createLinearGradient(0, 0, w, 0);
-    g.addColorStop(0, "#ffd60a");
-    g.addColorStop(1, "#f72585");
-    ctx.fillStyle = g;
+    if (!feverBarGrad) {
+      feverBarGrad = ctx.createLinearGradient(0, 0, w, 0);
+      feverBarGrad.addColorStop(0, "#ffd60a");
+      feverBarGrad.addColorStop(1, "#f72585");
+    }
+    ctx.fillStyle = feverBarGrad;
     ctx.fillRect(0, 0, w * feverMeter, 6);
     if (!feverActive() && feverMeter > 0.85 && Math.sin(gameTime * 14) > 0) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
@@ -2626,20 +2688,28 @@ function drawFeverUI() {
   }
   if (feverActive()) {
     const a = 0.18 + 0.08 * Math.sin(gameTime * 10);
-    const vg = ctx.createRadialGradient(
-      w / 2,
-      canvas.height / 2,
-      canvas.height * 0.35,
-      w / 2,
-      canvas.height / 2,
-      canvas.height * 0.75
-    );
-    vg.addColorStop(0, "rgba(255, 214, 10, 0)");
-    vg.addColorStop(1, "rgba(255, 160, 0, " + a + ")");
-    ctx.fillStyle = vg;
+    if (!feverEdgeGrad) {
+      feverEdgeGrad = ctx.createRadialGradient(
+        w / 2,
+        canvas.height / 2,
+        canvas.height * 0.35,
+        w / 2,
+        canvas.height / 2,
+        canvas.height * 0.75
+      );
+      feverEdgeGrad.addColorStop(0, "rgba(255, 214, 10, 0)");
+      feverEdgeGrad.addColorStop(1, "rgba(255, 160, 0, 1)");
+    }
+    // l'intensità che pulsa (a) passa da globalAlpha invece di ricreare il gradiente
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * a;
+    ctx.fillStyle = feverEdgeGrad;
     ctx.fillRect(0, 0, w, canvas.height);
+    ctx.globalAlpha = a0;
   }
 }
+
+const FEVER_BANNER_Y = 300; // [audit]
 
 function drawScene() {
   drawBackground();
@@ -2853,7 +2923,7 @@ function drawScene() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // scritta FEVER!
+  // scritta FEVER! [audit] a y=300: non si sovrappone più al nome dell'ondata (y=232)
   if (feverFlash > 0) {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
@@ -2861,9 +2931,9 @@ function drawScene() {
     ctx.font = "bold 56px sans-serif";
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(t("fever_banner"), canvas.width / 2, 250);
+    ctx.strokeText(t("fever_banner"), canvas.width / 2, FEVER_BANNER_Y);
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(t("fever_banner"), canvas.width / 2, 250);
+    ctx.fillText(t("fever_banner"), canvas.width / 2, FEVER_BANNER_Y);
     ctx.globalAlpha = 1;
   }
 

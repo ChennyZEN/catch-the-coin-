@@ -32,7 +32,8 @@ if ($v) {
   if ((Get-Content README.md -Raw) -match ("### v" + [regex]::Escape($v))) { Ok "README ha la sezione v$v" } else { Bad "README senza la sezione v$v" }
   if (Test-Path "release-notes/v$v.md") { Ok "release-notes/v$v.md" } else { Bad "manca release-notes/v$v.md" }
   $q = [regex]::Matches($html, '\?v=(\d+\.\d+\.\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
-  if (@($q).Count -eq 0 -or (@($q).Count -eq 1 -and $q -eq $v)) { Ok "parametri ?v= coerenti" } else { Bad "parametri ?v= non coerenti: $($q -join ', ')" }  $sw = Get-Content sw.js -Raw
+  if (@($q).Count -eq 0 -or (@($q).Count -eq 1 -and $q -eq $v)) { Ok "parametri ?v= coerenti" } else { Bad "parametri ?v= non coerenti: $($q -join ', ')" }
+  $sw = Get-Content sw.js -Raw
   if ($sw -match 'const VERSION = "(\d+\.\d+\.\d+)"') {
     if ($Matches[1] -eq $v) { Ok "sw.js: versione coerente" } else { Bad "sw.js ha la versione $($Matches[1]) invece di $v" }
   } else { Bad "VERSION non trovata in sw.js" }
@@ -40,18 +41,37 @@ if ($v) {
 
 Write-Host "=== Codice ===" -ForegroundColor Cyan
 if (Select-String -Path game.js,progress.js -Pattern 'console\.log|debugger' -Quiet) { Warn "game.js o progress.js contiene console.log o debugger" } else { Ok "nessun console.log o debugger" }
-if (Get-Command node -ErrorAction SilentlyContinue) {
+# [audit] il controllo del manifest non dipende da Node: ora gira sempre
 try { Get-Content manifest.json -Raw | ConvertFrom-Json | Out-Null; Ok "manifest.json valido" } catch { Bad "manifest.json non è un JSON valido" }
+if (Get-Command node -ErrorAction SilentlyContinue) {
   node --check game.js
   if ($LASTEXITCODE -eq 0) { Ok "game.js: sintassi valida" } else { Bad "game.js: errore di sintassi" }
   node --check progress.js
   if ($LASTEXITCODE -eq 0) { Ok "progress.js: sintassi valida" } else { Bad "progress.js: errore di sintassi" }
-} else { Warn "Node.js non installato: salto il controllo di sintassi" }
+  node --check main.js
+  if ($LASTEXITCODE -eq 0) { Ok "main.js: sintassi valida" } else { Bad "main.js: errore di sintassi" }
+  # [audit] test automatici del gioco (tests/run.js)
+  if (Test-Path tests/run.js) {
+    node tests/run.js --quiet
+    if ($LASTEXITCODE -eq 0) { Ok "test automatici superati" } else { Bad "test automatici falliti (avvia: npm test)" }
+  }
+} else { Warn "Node.js non installato: salto il controllo di sintassi e i test" }
 
 Write-Host "=== Git ===" -ForegroundColor Cyan
-if (git status --porcelain) { Warn "ci sono modifiche non salvate in Git" } else { Ok "nessuna modifica in sospeso" }
-if ($v) {
-  if (git tag -l "v$v") { Warn "il tag v$v esiste già" } else { Ok "il tag v$v non esiste ancora (pronto per il rilascio)" }
+# [audit] si controlla il codice di uscita di git: se git fallisce non si dice "OK"
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+  Bad "git non trovato: impossibile controllare il repository"
+} else {
+  $status = git status --porcelain 2>&1
+  if ($LASTEXITCODE -ne 0) { Bad "git status non riuscito: $status" }
+  elseif ($status) { Warn "ci sono modifiche non salvate in Git" }
+  else { Ok "nessuna modifica in sospeso" }
+  if ($v) {
+    $tag = git tag -l "v$v" 2>&1
+    if ($LASTEXITCODE -ne 0) { Bad "git tag non riuscito: $tag" }
+    elseif ($tag) { Warn "il tag v$v esiste già" }
+    else { Ok "il tag v$v non esiste ancora (pronto per il rilascio)" }
+  }
 }
 
 Write-Host ""

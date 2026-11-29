@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, shell } = require("electron");
 const path = require("path");
 
 // Una sola finestra alla volta
@@ -27,7 +27,15 @@ if (!gotLock) {
       }
     });
     win.setMenuBarVisibility(false);
-    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    // [audit] nessuna nuova finestra: gli indirizzi https si aprono nel browser del sistema
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith("https://")) shell.openExternal(url);
+      return { action: "deny" };
+    });
+    // [audit] la finestra del gioco non può spostarsi su pagine che non sono file locali
+    win.webContents.on("will-navigate", (e, url) => {
+      if (!url.startsWith("file://")) e.preventDefault();
+    });
     win.loadFile(path.join(__dirname, "index.html"));
   }
 

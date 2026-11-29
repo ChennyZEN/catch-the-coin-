@@ -21,8 +21,12 @@ const PROGRESS_CONFIG = {
   historySize: 20
 };
 
-// Parametro di prova: ?day=2026-12-01 simula un altro giorno (solo per le missioni)
-const PROGRESS_DAY = (location.search.match(/[?&]day=(\d{4}-\d{2}-\d{2})/) || [])[1];
+// Parametro di prova: ?test&day=2026-12-01 simula un altro giorno (solo per le missioni)
+// [audit] attivo solo insieme a ?test, così i giocatori non vedono le missioni di altri giorni
+const PROGRESS_DAY =
+  typeof TEST !== "undefined" && TEST
+    ? (location.search.match(/[?&]day=(\d{4}-\d{2}-\d{2})/) || [])[1]
+    : undefined;
 
 // ---- MISSIONI GIORNALIERE ----
 // scope "day": si somma tra le partite del giorno; "run": conta la singola partita (il valore migliore)
