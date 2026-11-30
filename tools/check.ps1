@@ -7,7 +7,7 @@ function Bad($m)  { Write-Host "ERRORE   $m" -ForegroundColor Red; $script:error
 
 Write-Host "=== File e maiuscole/minuscole (come sul server di Itch.io) ===" -ForegroundColor Cyan
 $rootNames = (Get-ChildItem -File).Name
-foreach ($f in "index.html","style.css","game.js","progress.js","sw.js","manifest.json","main.js","package.json","package-lock.json","LICENSE","README.md","CREDITS.txt") {
+foreach ($f in "index.html","style.css","game.js","progress.js","options.js","welcome.js","sw.js","manifest.json","main.js","package.json","package-lock.json","LICENSE","README.md","CREDITS.txt") {
   if ($rootNames -ccontains $f) { Ok $f } else { Bad "manca (o maiuscole diverse): $f" }
 }
 if ((Get-ChildItem -Directory).Name -ccontains "Assets") { Ok "cartella Assets" } else { Bad "cartella Assets non trovata (attenzione alla A maiuscola)" }
@@ -40,7 +40,7 @@ if ($v) {
 }
 
 Write-Host "=== Codice ===" -ForegroundColor Cyan
-if (Select-String -Path game.js,progress.js -Pattern 'console\.log|debugger' -Quiet) { Warn "game.js o progress.js contiene console.log o debugger" } else { Ok "nessun console.log o debugger" }
+if (Select-String -Path game.js,progress.js,options.js,welcome.js -Pattern 'console\.log|debugger' -Quiet) { Warn "un file del gioco contiene console.log o debugger" } else { Ok "nessun console.log o debugger" }
 # [audit] il controllo del manifest non dipende da Node: ora gira sempre
 try { Get-Content manifest.json -Raw | ConvertFrom-Json | Out-Null; Ok "manifest.json valido" } catch { Bad "manifest.json non è un JSON valido" }
 if (Get-Command node -ErrorAction SilentlyContinue) {
@@ -48,6 +48,10 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
   if ($LASTEXITCODE -eq 0) { Ok "game.js: sintassi valida" } else { Bad "game.js: errore di sintassi" }
   node --check progress.js
   if ($LASTEXITCODE -eq 0) { Ok "progress.js: sintassi valida" } else { Bad "progress.js: errore di sintassi" }
+  node --check options.js
+  if ($LASTEXITCODE -eq 0) { Ok "options.js: sintassi valida" } else { Bad "options.js: errore di sintassi" }
+  node --check welcome.js
+  if ($LASTEXITCODE -eq 0) { Ok "welcome.js: sintassi valida" } else { Bad "welcome.js: errore di sintassi" }
   node --check main.js
   if ($LASTEXITCODE -eq 0) { Ok "main.js: sintassi valida" } else { Bad "main.js: errore di sintassi" }
   # [audit] test automatici del gioco (tests/run.js)

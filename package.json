@@ -1,6 +1,6 @@
 {
   "name": "catch-the-coin",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Catch the Coin - a one-life arcade game",
   "author": "ChennyZEN",
   "license": "MIT",
@@ -22,6 +22,8 @@
       "style.css",
       "game.js",
       "progress.js",
+      "options.js",
+      "welcome.js",
       "main.js",
       "package.json",
       "Assets/**/*",

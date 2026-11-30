@@ -101,14 +101,14 @@ function check(name, cond, evidence) {
   );
 }
 
-/* Test 4: schema salvataggio v3 con default corretti */
+/* Test 4: schema salvataggio con default corretti ([v1.7.2] schema 4 con il Codex) */
 {
   const h = loadGame();
   const s = vm.runInContext("stats", h.ctx);
   check(
-    "Stats schema v3 con campi v1.7.1",
-    s.schema === 3 && Array.isArray(s.history) && s.missions === null,
-    `schema=${s.schema} history=${Array.isArray(s.history)} missions=${s.missions}`
+    "Stats schema v4 con campi v1.7.1 e Codex",
+    s.schema === 4 && Array.isArray(s.history) && s.missions === null && typeof s.codex === "object",
+    `schema=${s.schema} history=${Array.isArray(s.history)} missions=${s.missions} codex=${typeof s.codex}`
   );
 }
 
@@ -135,8 +135,8 @@ function check(name, cond, evidence) {
   const s = vm.runInContext("stats", h.ctx);
   const xpExpected = Math.floor(120 + 2 * 7 + 10 / 2);
   check(
-    "Migrazione v1->v3: XP legacy calcolati",
-    s.schema === 3 && s.xp === xpExpected,
+    "Migrazione v1->v4: XP legacy calcolati",
+    s.schema === 4 && s.xp === xpExpected,
     `xp=${s.xp} atteso=${xpExpected} schema=${s.schema}`
   );
   check(
@@ -293,7 +293,7 @@ function check(name, cond, evidence) {
   const cor = h.ctx.localStorage.getItem("ctcStatsCorrupt");
   check(
     "Dati corrotti: stats resettati, copia in ctcStatsCorrupt",
-    s.schema === 3 && s.games === 0 && cor === "{not-json",
+    s.schema === 4 && s.games === 0 && cor === "{not-json",
     `games=${s.games} corrupt=${cor === "{not-json" ? "salvato" : cor}`
   );
 }
@@ -472,6 +472,176 @@ function seededRun(modeName, seed) {
   vm.runInContext("Math = globalThis.Math", h.ctx);
   const res = runGame(h, 300, modeName);
   return JSON.stringify([res.finalState, res.seconds, res.score, res.coins, res.maxStageSeen, res.stats.xp, res.stats.grazes]);
+}
+
+/* ---- [v1.7.2] Benvenuto, Codex, impostazioni, esporta/importa ---- */
+const V171_SAVE = {
+  schema: 3,
+  games: 40,
+  playTime: 2400,
+  coins: 900,
+  gold: 30,
+  powerups: 12,
+  bestStreak: 18,
+  bestStage: 3,
+  grazes: 50,
+  fevers: 4,
+  bestRunGrazes: 9,
+  best: { classic: 420, time: 35, zen: 150 },
+  daily: { "2026-11-27": 200 },
+  ach: { first_coin: true, fever_1: true },
+  skinSeen: { green: true },
+  xp: 1234,
+  history: [{ t: 1795800000000, m: "classic", s: 420, c: 60, g: 3, st: 3, sec: 80, gr: 4, f: 1, cb: 18, xp: 80, r: true }],
+  missions: null,
+  missionsDone: 5,
+  missionStreak: 1,
+  bestMissionStreak: 2,
+  missionLastDay: "2026-11-27"
+};
+
+/* Migrazione da v1.7.1 (schema 3): backup, XP invariati, schede del Codex dedotte */
+{
+  const h = loadGame({ ctcStats: JSON.stringify(V171_SAVE) });
+  const s = vm.runInContext("stats", h.ctx);
+  const want = ["coin", "gold", "bat", "zig", "fast", "combo", "graze", "fever", "biome_0", "biome_1", "biome_2"];
+  const got = want.filter((id) => s.codex[id]);
+  check(
+    "Migrazione v3->v4: backup v3, XP invariati, Codex dedotto dalle statistiche",
+    s.schema === 4 && s.xp === 1234 && h.ctx.localStorage.getItem("ctcStatsBackup_v3") !== null && got.length === want.length && !s.codex.wave_wall,
+    `schema=${s.schema} xp=${s.xp} backup=${!!h.ctx.localStorage.getItem("ctcStatsBackup_v3")} codex=${got.length}/${want.length} wave_wall=${!!s.codex.wave_wall}`
+  );
+  check(
+    "Benvenuto: non compare a chi ha già giocato",
+    h.state === "menu",
+    `state=${h.state}`
+  );
+}
+
+/* Primo avvio: compare il benvenuto; SALTA lo chiude per sempre */
+{
+  const h = loadGame();
+  const first = h.state;
+  vm.runInContext("welcomeSkip()", h.ctx);
+  const after = h.state;
+  const saved = JSON.parse(h.ctx.localStorage.getItem("ctcSettings") || "{}");
+  const h2 = loadGame({ ctcSettings: JSON.stringify(saved) });
+  check(
+    "Benvenuto: al primo avvio sì, dopo SALTA no",
+    first === "welcome" && after === "menu" && saved.welcomeDone === true && h2.state === "menu",
+    `primo=${first} dopo=${after} welcomeDone=${saved.welcomeDone} riavvio=${h2.state}`
+  );
+}
+
+/* Codex: le schede si sbloccano giocando; i suggerimenti escono uno alla volta */
+{
+  const h = loadGame();
+  const res = runGame(h, 60, "classic");
+  const c = res.stats.codex;
+  check(
+    "Codex: moneta, pipistrello e Grotta sbloccati giocando",
+    c.coin === true && c.bat === true && c.biome_0 === true,
+    `coin=${c.coin} bat=${c.bat} biome_0=${c.biome_0} schede=${Object.keys(c).length}`
+  );
+  const h2 = loadGame();
+  h2.startGame();
+  vm.runInContext("state = 'playing'; welcomeSeen('gold'); welcomeSeen('magnet'); bannerTimer = 0; wavePending = false;", h2.ctx);
+  vm.runInContext("welcomeTick(0.1); welcomeTick(0.1)", h2.ctx);
+  const n1 = vm.runInContext("toasts.length", h2.ctx);
+  vm.runInContext("welcomeTick(4.1)", h2.ctx);
+  const n2 = vm.runInContext("toasts.length", h2.ctx);
+  check("Suggerimenti: uno alla volta, almeno 4 s di distanza", n1 === 1 && n2 === 2, `dopo 0,2 s=${n1} dopo 4,3 s=${n2}`);
+}
+
+/* Obiettivi: 27 in totale, tutti con nome e descrizione EN/IT */
+{
+  const h = loadGame();
+  const r = vm.runInContext(
+    "ACH.map((a) => a.id).filter((id) => !I18N.en['ach_' + id] || !I18N.it['ach_' + id] || !I18N.en['achd_' + id] || !I18N.it['achd_' + id])",
+    h.ctx
+  );
+  const n = vm.runInContext("ACH.length", h.ctx);
+  check("Obiettivi: 27, tutti tradotti", n === 27 && r.length === 0, `totale=${n} senza testo=[${r}]`);
+}
+
+/* Testi: ogni chiave nuova esiste in inglese e in italiano */
+{
+  const h = loadGame();
+  const miss = vm.runInContext(
+    "Object.keys(I18N.en).filter((k) => !(k in I18N.it)).concat(Object.keys(I18N.it).filter((k) => !(k in I18N.en)))",
+    h.ctx
+  );
+  check("Testi EN/IT: stesse chiavi nelle due lingue", miss.length === 0, `mancanti=[${miss}]`);
+}
+
+/* Esporta -> importa: stessi dati; file estranei o troppo nuovi rifiutati */
+{
+  const h = loadGame({ ctcStats: JSON.stringify(V171_SAVE) });
+  const code = vm.runInContext("encodeSave(savePayload())", h.ctx);
+  const res = vm.runInContext(`checkSave(${JSON.stringify(code)})`, h.ctx);
+  const h2 = loadGame({ ctcStats: JSON.stringify(res.stats) });
+  const a = vm.runInContext("stats", h.ctx);
+  const b = vm.runInContext("stats", h2.ctx);
+  const same = ["xp", "games", "coins", "gold", "missionsDone"].every((k) => a[k] === b[k]) &&
+    a.best.classic === b.best.classic && b.history.length === 1 && JSON.stringify(a.codex) === JSON.stringify(b.codex);
+  check("Importa: un codice esportato ridà gli stessi progressi", code.startsWith("CTC1:") && res.ok && same, `ok=${res.ok} xp=${b.xp} games=${b.games} record=${b.best.classic}`);
+  const errs = [
+    vm.runInContext(`checkSave('{"hello": 1}').error`, h.ctx),
+    vm.runInContext(`checkSave(JSON.stringify({ app: "catch-the-coin", format: 1, stats: { schema: 99 } })).error`, h.ctx),
+    vm.runInContext(`checkSave("CTC1:%%%not-base64").error`, h.ctx),
+    vm.runInContext(`checkSave("x".repeat(300000)).error`, h.ctx),
+    vm.runInContext(`checkSave(JSON.stringify({ app: "catch-the-coin", format: 2, stats: {} })).error`, h.ctx)
+  ];
+  check(
+    "Importa: rifiuta file estranei, schema futuro, testo illeggibile, file enormi, formato sconosciuto",
+    JSON.stringify(errs) === JSON.stringify(["imp_not_save", "imp_too_new", "imp_unreadable", "imp_too_big", "imp_format"]),
+    errs.join(", ")
+  );
+  const dirty = vm.runInContext(
+    `checkSave(JSON.stringify({ app: "catch-the-coin", format: 1, stats: { schema: 4, coins: -5, games: "tanti", xp: 50, best: { classic: 10, evil: { a: 1 } }, history: [1, { s: 3 }] } }))`,
+    h.ctx
+  );
+  check(
+    "Importa: valori non validi scartati",
+    dirty.ok && dirty.stats.coins === undefined && dirty.stats.games === undefined && dirty.stats.xp === 50 &&
+      dirty.stats.best.evil === undefined && dirty.stats.history.length === 1,
+    JSON.stringify(dirty.stats)
+  );
+}
+
+/* Senza options.js e welcome.js (o senza tutti i file nuovi) il gioco funziona */
+{
+  const r1 = runGame(loadGame(undefined, ["progress.js"]), 900, "classic");
+  const r2 = runGame(loadGame(undefined, []), 900, "classic");
+  check(
+    "Gioco senza i file della v1.7.2 (e senza progress.js): partita completa",
+    r1.finalState === "gameover" && r2.finalState === "gameover",
+    `solo progress.js=${r1.finalState} nessun file extra=${r2.finalState}`
+  );
+}
+
+/* La Giornaliera resta identica con tutte le opzioni grafiche accese */
+{
+  const off = dailyRun(null);
+  const on = dailyRun({ colorblind: true, contrast: true, shake: "off", quality: "low" });
+  check("Daily identica con daltonici, alto contrasto, scuotimento spento, qualità bassa", off === on, `spente=${off} accese=${on}`);
+}
+function dailyRun(opts) {
+  const pre = { ctcSettings: JSON.stringify(Object.assign({ welcomeDone: true }, opts || {})) };
+  const h = loadGame(pre);
+  let s = 12345;
+  const seededMath = Object.create(Math);
+  seededMath.random = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  h.ctx.Math = seededMath;
+  vm.runInContext("Math = globalThis.Math", h.ctx);
+  const res = runGame(h, 300, "daily");
+  return JSON.stringify([res.finalState, res.seconds.toFixed(2), res.score, res.coins, res.maxStageSeen]);
 }
 
 console.log(failures === 0 ? `\n== TUTTI I ${total} TEST SUPERATI ==` : `\n== ${failures} TEST FALLITI su ${total} ==`);

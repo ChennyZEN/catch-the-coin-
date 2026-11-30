@@ -1,4 +1,4 @@
-/* Harness Node per eseguire game.js + progress.js senza browser.
+/* Harness Node per eseguire game.js + progress.js (+ options.js e welcome.js dalla v1.7.2) senza browser.
    Stub del DOM minimale ma funzionale; il game loop viene pilotato manualmente
    a dt fisso (60 fps) con un piccolo "giocatore automatico" deterministico. */
 "use strict";
@@ -148,6 +148,10 @@ function makeContext(preStore) {
     Proxy,
     RegExp,
     Error,
+    TextEncoder, // [v1.7.2] per esporta/importa (options.js)
+    TextDecoder,
+    btoa,
+    atob,
     document: documentStub,
     localStorage,
     Image: FakeImage,
@@ -169,12 +173,14 @@ function makeContext(preStore) {
   return sandbox;
 }
 
-function loadGame(preStore) {
+// [v1.7.2] files: quali file caricare dopo game.js (predefinito: tutti, come in index.html)
+const GAME_FILES = ["progress.js", "options.js", "welcome.js"];
+function loadGame(preStore, files) {
   const ctx = makeContext(preStore);
-  const gameSrc = fs.readFileSync(path.join(ROOT, "game.js"), "utf8");
-  const progSrc = fs.readFileSync(path.join(ROOT, "progress.js"), "utf8");
-  vm.runInContext(gameSrc, ctx, { filename: "game.js" });
-  vm.runInContext(progSrc, ctx, { filename: "progress.js" });
+  for (const name of ["game.js"].concat(files || GAME_FILES)) {
+    const src = fs.readFileSync(path.join(ROOT, name), "utf8");
+    vm.runInContext(src, ctx, { filename: name });
+  }
   // esporta gli interni per il driver
   const hook = vm.runInContext(
     `({

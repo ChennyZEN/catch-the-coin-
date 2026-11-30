@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -8,6 +8,8 @@ const ASSETS = [
   "style.css",
   "game.js",
   "progress.js",
+  "options.js",
+  "welcome.js",
   "manifest.json",
   "Assets/player.png",
   "Assets/player_green.png",

@@ -16,6 +16,14 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.7.2
+- Welcome tour on first launch, plus short tips the first time you meet something new
+- Codex: 21 cards (coins, bats, power-ups, mechanics, waves, zones) that unlock as you play
+- New icon HUD: power-ups, Fever and combo show a circular timer
+- Graphics & Accessibility settings: quality, screen shake, colorblind mode, high contrast, mouse/touch sensitivity, vibration
+- Export and import your progress (file or code) to move it between Itch.io, the website and the Windows app
+- 2 new achievements (27 in total)
+
 ### v1.7.1
 - Player level and XP: every finished run earns XP (shown in the menu and on Game Over)
 - 3 daily missions (easy, medium, hard) with a day streak
@@ -85,7 +93,7 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 - First public release
 
 ## Roadmap
-- An improved HUD, a guided first run and progress export/import
+- Shareable results, seeded challenges and more languages
 
 ## Feedback
 Suggestions and bug reports are welcome on the Itch.io page or through GitHub issues.

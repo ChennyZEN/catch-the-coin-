@@ -23,7 +23,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
-    <link rel="stylesheet" href="style.css?v=1.7.1" />
+    <link rel="stylesheet" href="style.css?v=1.7.2" />
   </head>
   <body>
     <div id="game-wrap">
@@ -33,7 +33,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.7.1</p>
+        <p class="version">v1.7.2</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <p class="stat">
@@ -94,6 +94,13 @@
           <p data-i18n="htp_skins"></p>
           <p data-i18n="htp_keys"></p>
         </div>
+        <!-- [v1.7.2] Codex e benvenuto -->
+        <div class="row-buttons">
+          <button id="btn-codex" class="btn btn-small" data-i18n="codex">CODEX</button>
+          <button id="btn-welcome-again" class="btn btn-small" data-i18n="welcome_again">
+            WELCOME TOUR
+          </button>
+        </div>
         <button id="btn-howto-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
 
@@ -134,16 +141,81 @@
           <button class="btn btn-small lang-btn" data-lang="en">English</button>
           <button class="btn btn-small lang-btn" data-lang="it">Italiano</button>
         </div>
+        <!-- [v1.7.2] altre impostazioni in due schermate (RESET DATA è in Salvataggi) -->
+        <button id="btn-access" class="btn btn-small" data-i18n="access">
+          GRAPHICS &amp; ACCESSIBILITY
+        </button>
+        <button id="btn-data" class="btn btn-small" data-i18n="data">SAVES</button>
         <button id="btn-install" class="btn btn-small hidden" data-i18n="install">
           INSTALL APP
         </button>
-        <button id="btn-reset" class="btn btn-small" data-i18n="reset">RESET DATA</button>
         <div class="credits-small">
           <p>Graphics: Kenney.nl (CC0)</p>
           <p>Menu music: Crystal Cave (song18) - The Cynic Project / pixelsphere.org (CC0)</p>
           <p>Game music: Enchanted Tiki 86 - cynicmusic.com (CC0)</p>
         </div>
         <button id="btn-settings-back" class="btn btn-primary" data-i18n="back">BACK</button>
+      </div>
+
+      <!-- WELCOME [v1.7.2] -->
+      <div id="screen-welcome" class="screen hidden">
+        <p id="welcome-step" class="setting-label">1/3</p>
+        <h2 id="welcome-title">Welcome aboard!</h2>
+        <canvas id="welcome-art" class="welcome-art" width="240" height="96"></canvas>
+        <p id="welcome-text" class="welcome-text"></p>
+        <div class="row-buttons">
+          <button id="btn-welcome-skip" class="btn btn-small" data-i18n="skip">SKIP</button>
+          <button id="btn-welcome-next" class="btn btn-small" data-i18n="next">NEXT</button>
+        </div>
+        <button id="btn-welcome-play" class="btn btn-primary hidden" data-i18n="welcome_play">
+          PLAY
+        </button>
+        <button id="btn-welcome-codex" class="btn btn-small hidden" data-i18n="codex">CODEX</button>
+      </div>
+
+      <!-- CODEX [v1.7.2] -->
+      <div id="screen-codex" class="screen panel hidden">
+        <h2 data-i18n="codex">CODEX</h2>
+        <p id="codex-count" class="setting-label"></p>
+        <div id="codex-detail" class="codex-detail"></div>
+        <div id="codex-list" class="codex-list"></div>
+        <button id="btn-codex-back" class="btn btn-primary" data-i18n="back">BACK</button>
+      </div>
+
+      <!-- GRAPHICS & ACCESSIBILITY [v1.7.2] -->
+      <div id="screen-access" class="screen panel hidden">
+        <h2 data-i18n="access">GRAPHICS &amp; ACCESSIBILITY</h2>
+        <button id="btn-quality" class="btn btn-small opt-btn">QUALITY: AUTO</button>
+        <button id="btn-shake" class="btn btn-small opt-btn">SCREEN SHAKE: ON</button>
+        <button id="btn-colorblind" class="btn btn-small opt-btn">COLORBLIND MODE: OFF</button>
+        <button id="btn-contrast" class="btn btn-small opt-btn">HIGH CONTRAST: OFF</button>
+        <label class="opt-range">
+          <span id="sens-label">Sensitivity: 100%</span>
+          <input id="sens-range" type="range" min="50" max="150" step="10" value="100" />
+        </label>
+        <button id="btn-vibrate" class="btn btn-small opt-btn hidden">VIBRATION: ON</button>
+        <p class="opt-note" data-i18n="opt_note"></p>
+        <button id="btn-access-back" class="btn btn-primary" data-i18n="back">BACK</button>
+      </div>
+
+      <!-- SAVES [v1.7.2] -->
+      <div id="screen-data" class="screen panel hidden">
+        <h2 data-i18n="data">SAVES</h2>
+        <p class="opt-note" data-i18n="data_info"></p>
+        <button id="btn-export" class="btn btn-small opt-btn" data-i18n="export">
+          EXPORT PROGRESS
+        </button>
+        <textarea id="data-area" class="copy-area data-area" rows="5" spellcheck="false"></textarea>
+        <div class="row-buttons">
+          <button id="btn-import" class="btn btn-small" data-i18n="import">IMPORT CODE</button>
+          <button id="btn-import-file" class="btn btn-small" data-i18n="import_file">
+            FROM FILE
+          </button>
+        </div>
+        <input id="import-file" class="hidden" type="file" accept=".json,application/json,text/plain" />
+        <p id="data-msg" class="setting-label"></p>
+        <button id="btn-reset" class="btn btn-small" data-i18n="reset">RESET DATA</button>
+        <button id="btn-data-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
 
       <!-- PAUSE -->
@@ -180,7 +252,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.7.1"></script>
-    <script src="progress.js?v=1.7.1"></script>
+    <script src="game.js?v=1.7.2"></script>
+    <script src="progress.js?v=1.7.2"></script>
+    <script src="options.js?v=1.7.2"></script>
+    <script src="welcome.js?v=1.7.2"></script>
   </body>
 </html>

@@ -47,7 +47,12 @@ const el = {
   statsList: $("stats-list"),
   skinList: $("skin-list"),
   skinTotal: $("skin-total"),
-  progress: $("screen-progress") // [v1.7.1]
+  progress: $("screen-progress"), // [v1.7.1]
+  // [v1.7.2] benvenuto, Codex, grafica e accessibilità, salvataggi
+  welcome: $("screen-welcome"),
+  codex: $("screen-codex"),
+  access: $("screen-access"),
+  data: $("screen-data")
 };
 const modeBtns = document.querySelectorAll(".mode-btn");
 const langBtns = document.querySelectorAll(".lang-btn");
@@ -55,7 +60,7 @@ const volMusic = document.querySelectorAll(".vol-music");
 const volSfx = document.querySelectorAll(".vol-sfx");
 
 const MODES = ["classic", "daily", "time", "zen"];
-const SCHEMA = 3; // [v1.7.0] versione dei dati salvati ([v1.7.1] 3: livello, missioni, storico)
+const SCHEMA = 4; // [v1.7.0] versione dei dati salvati ([v1.7.1] 3: livello, missioni, storico; [v1.7.2] 4: Codex)
 
 // skin del personaggio: "need" = monete totali per sbloccarla
 const SKINS = [
@@ -560,6 +565,10 @@ function detectLang() {
     ? "it"
     : "en";
 }
+// [v1.7.2] dispositivo touch: la vibrazione parte accesa solo qui
+const IS_TOUCH =
+  !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+  (navigator.maxTouchPoints || 0) > 0;
 const settings = {
   music: CONFIG.musicVolume,
   sfx: 1,
@@ -567,7 +576,15 @@ const settings = {
   mode: "classic",
   lang: detectLang(),
   skin: "default",
-  biomeFx: true
+  biomeFx: true,
+  // [v1.7.2] grafica e accessibilità (schermata in options.js)
+  quality: "auto", // auto | high | low
+  shake: "on", // on | low | off
+  colorblind: false,
+  contrast: false,
+  sensitivity: 1, // da 0.5 a 1.5, solo mouse e touch
+  vibrate: IS_TOUCH,
+  welcomeDone: false // benvenuto già visto (welcome.js)
 };
 try {
   const saved = JSON.parse(localStorage.getItem("ctcSettings"));
@@ -579,6 +596,15 @@ try {
     if (MODES.includes(saved.mode)) settings.mode = saved.mode;
     if (saved.lang === "en" || saved.lang === "it") settings.lang = saved.lang;
     if (SKINS.some((s) => s.id === saved.skin)) settings.skin = saved.skin;
+    // [v1.7.2]
+    if (["auto", "high", "low"].includes(saved.quality)) settings.quality = saved.quality;
+    if (["on", "low", "off"].includes(saved.shake)) settings.shake = saved.shake;
+    if (typeof saved.colorblind === "boolean") settings.colorblind = saved.colorblind;
+    if (typeof saved.contrast === "boolean") settings.contrast = saved.contrast;
+    if (typeof saved.sensitivity === "number" && Number.isFinite(saved.sensitivity))
+      settings.sensitivity = Math.min(1.5, Math.max(0.5, Math.round(saved.sensitivity * 10) / 10));
+    if (typeof saved.vibrate === "boolean") settings.vibrate = saved.vibrate;
+    if (typeof saved.welcomeDone === "boolean") settings.welcomeDone = saved.welcomeDone;
   }
 } catch (e) {}
 soundOn = settings.sound;
@@ -618,7 +644,8 @@ function defaultStats() {
     missionsDone: 0,
     missionStreak: 0,
     bestMissionStreak: 0,
-    missionLastDay: ""
+    missionLastDay: "",
+    codex: {} // [v1.7.2] schede del Codex scoperte (vedi welcome.js)
   };
 }
 let stats = defaultStats();
@@ -647,6 +674,9 @@ try {
       stats.daily = s.daily || {};
       stats.ach = s.ach || {};
       stats.skinSeen = s.skinSeen || {};
+      // [v1.7.2] Codex: solo un oggetto valido (le schede dedotte le aggiunge welcome.js)
+      stats.codex =
+        s.codex && typeof s.codex === "object" && !Array.isArray(s.codex) ? s.codex : {};
       // [v1.7.1] controlli sui dati nuovi e XP iniziali per chi giocava già
       stats.history = Array.isArray(s.history) ? s.history.slice(0, 20) : [];
       stats.xp = Math.max(0, Math.floor(Number(stats.xp) || 0));
@@ -689,15 +719,46 @@ function bestFor(m) {
   return m === "daily" ? stats.daily[todayKey()] || 0 : stats.best[m] || 0;
 }
 // [v1.7.1] chiama una funzione di progress.js solo se il file è stato caricato
-function progressHook(name, arg) {
-  const p = window.CTC_PROGRESS;
+// [v1.7.2] lo stesso per options.js (CTC_OPTIONS) e welcome.js (CTC_WELCOME):
+// se un file manca, il gioco continua a funzionare senza quella parte
+const EXT = { progress: "CTC_PROGRESS", options: "CTC_OPTIONS", welcome: "CTC_WELCOME" };
+function extHook(mod, name, arg) {
+  const p = window[EXT[mod]];
   if (!p || typeof p[name] !== "function") return undefined;
   try {
     return p[name](arg);
   } catch (e) {
-    if (DEBUG) console.warn("progress.js:", e);
+    if (DEBUG) console.warn(mod + ".js:", e);
     return undefined;
   }
+}
+function progressHook(name, arg) {
+  return extHook("progress", name, arg);
+}
+// [v1.7.2] una cosa è comparsa per la prima volta? (scheda del Codex, vedi welcome.js)
+function codexSeen(id) {
+  extHook("welcome", "seen", id);
+}
+// [v1.7.2] vibrazione sui telefoni che la supportano (impostazione "Vibrazione")
+function vibrate(pattern) {
+  if (!settings.vibrate || !navigator.vibrate) return;
+  try {
+    navigator.vibrate(pattern);
+  } catch (e) {}
+}
+// [v1.7.2] quanto tremano e zoomano le scosse (impostazione "Scuotimento")
+function shakeMul() {
+  if (REDUCED) return 0;
+  return settings.shake === "off" ? 0 : settings.shake === "low" ? 0.4 : 1;
+}
+// [v1.7.2] colori dei pipistrelli speciali: con "Daltonici" blu e arancione invece di verde e rosso
+function batTint(kind) {
+  if (kind === "zig") return settings.colorblind ? "#2d9cff" : "#9bf000";
+  if (kind === "fast") return settings.colorblind ? "#ff9f1c" : "#ff1744";
+  return "#f72585";
+}
+function powerColor(kind) {
+  return kind === "shield" ? "#4cc9f0" : kind === "magnet" ? "#f72585" : "#9d4edd";
 }
 
 // ---- NUMERI CASUALI RIPRODUCIBILI (per la sfida giornaliera) ----
@@ -963,7 +1024,11 @@ function syncMusic() {
       state === "howto" ||
       state === "stats" ||
       state === "settings" ||
-      state === "progress" // [audit] anche Progressi ha la musica del menu
+      state === "progress" || // [audit] anche Progressi ha la musica del menu
+      state === "welcome" || // [v1.7.2]
+      state === "codex" ||
+      state === "access" ||
+      state === "data"
     )
       wanted = MUSIC.menu;
     else if (state === "countdown" || state === "playing") wanted = MUSIC.game;
@@ -1175,6 +1240,8 @@ function startFever() {
   run.fevers++;
   SFX.fever();
   applyMusicRate();
+  vibrate([40, 40, 40]); // [v1.7.2]
+  codexSeen("fever");
   checkAch();
 }
 
@@ -1195,6 +1262,7 @@ function registerGraze() {
   popup(cx, player.y - 8, t("close") + " +" + pts, "#7df9ff");
   rings.push({ x: cx, y: player.y + player.h / 2, r: 14, life: 0.35, max: 0.35 });
   SFX.graze(Math.min(grazeChain, 4));
+  codexSeen("graze"); // [v1.7.2]
   checkAch();
 }
 
@@ -1224,6 +1292,7 @@ function updateWind(dt) {
       windState = "gust";
       windT = CONFIG.windTime;
       windTarget = windDir * windStrength();
+      codexSeen("wind"); // [v1.7.2]
     }
   } else if (windState === "gust") {
     windT -= dt;
@@ -1324,6 +1393,7 @@ function startGame() {
   countdown = CONFIG.countdown;
   lastCount = 0;
   state = "countdown";
+  codexSeen("biome_0"); // [v1.7.2] la prima zona è sempre la Grotta
 }
 // [v1.7.0] il personaggio si frantuma in 9 pezzi
 function makeShards() {
@@ -1393,6 +1463,7 @@ function endRun(reason) {
     flash = 1;
     punch = 1;
     hitStop = CONFIG.hitStopDeath;
+    vibrate(200); // [v1.7.2]
     makeShards();
     burst(player.x + player.w / 2, player.y + player.h / 2, "#4cc9f0", 30, 220);
     SFX.shatter();
@@ -1451,6 +1522,7 @@ function activatePowerup(kind) {
   if (kind === "magnet") magnetTimer = CONFIG.magnetTime;
   if (kind === "slow") slowTimer = CONFIG.slowTime;
   SFX.power();
+  codexSeen(kind); // [v1.7.2]
 }
 
 // ---- [v1.7.0] ONDATE DISEGNATE A MANO ----
@@ -1598,6 +1670,7 @@ function spawnWave() {
   }
   const plan = wavePlan;
   if (!plan) return;
+  codexSeen("wave_" + plan.id); // [v1.7.2]
   const rowTime = CONFIG.waveRowTime[plan.tier];
   const rowGap = currentFall() * rowTime;
 
@@ -1630,6 +1703,7 @@ function startStage() {
   prevTheme = theme;
   theme = stage % 3;
   themeFade = 0;
+  codexSeen("biome_" + theme); // [v1.7.2]
   if (mode === "zen") {
     wavePlan = null;
     waveGap = Math.floor(rnd() * CONFIG.waveColumns);
@@ -1862,6 +1936,9 @@ function trackFrame(ms) {
   frameAvg += (ms - frameAvg) * 0.03;
   if (!lowFx && frameAvg > CONFIG.lowFpsMs) lowFx = true;
   else if (lowFx && frameAvg < CONFIG.lowFpsMs * 0.75) lowFx = false;
+  // [v1.7.2] impostazione "Qualità": Alta e Bassa scavalcano la scelta automatica
+  if (settings.quality === "high") lowFx = false;
+  else if (settings.quality === "low") lowFx = true;
 }
 
 // ---- COLLISIONI CON HITBOX RIDOTTE ----
@@ -1985,6 +2062,11 @@ onClick("btn-stats", () => goTo("stats"));
 onClick("btn-settings", () => goTo("settings"));
 onClick("btn-progress", () => goTo("progress")); // [v1.7.1]
 onClick("btn-progress-back", goToMenu);
+// [v1.7.2] schermate aperte da Impostazioni (il contenuto è in options.js)
+onClick("btn-access", () => goTo("access"));
+onClick("btn-data", () => goTo("data"));
+onClick("btn-access-back", () => goTo("settings"));
+onClick("btn-data-back", () => goTo("settings"));
 onClick("btn-skins-back", goToMenu);
 onClick("btn-howto-back", goToMenu);
 onClick("btn-stats-back", goToMenu);
@@ -2099,6 +2181,10 @@ function syncScreens() {
     stats: el.stats,
     settings: el.settings,
     progress: el.progress,
+    welcome: el.welcome, // [v1.7.2]
+    codex: el.codex,
+    access: el.access,
+    data: el.data,
     paused: el.pause,
     gameover: el.gameover
   };
@@ -2109,8 +2195,10 @@ function syncScreens() {
   if (state === "skins") renderSkins();
   if (state === "stats") renderStats();
   if (state === "progress") progressHook("render"); // [v1.7.1]
+  if (state === "welcome" || state === "codex") extHook("welcome", "render", state); // [v1.7.2]
+  if (state === "access" || state === "data") extHook("options", "render", state);
   if (state === "gameover") fillGameOver();
-  if (state !== "settings") disarmReset();
+  if (state !== "data") disarmReset(); // [v1.7.2] RESET DATA ora è in Salvataggi
 }
 
 // ---- INPUT ----
@@ -2121,6 +2209,10 @@ function setTargetFromPointer(e) {
 }
 
 window.addEventListener("keydown", (e) => {
+  // [v1.7.2] mentre si scrive nel riquadro dei salvataggi i tasti del gioco non valgono (tranne Esc)
+  const tag = e.target && e.target.tagName;
+  if ((tag === "TEXTAREA" || (tag === "INPUT" && e.target.type !== "range")) && e.key !== "Escape")
+    return;
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   unlockAudio();
   keys[e.key] = true;
@@ -2144,6 +2236,10 @@ window.addEventListener("keydown", (e) => {
       state === "progress")
   )
     goToMenu();
+  // [v1.7.2] Esc nelle schermate nuove
+  else if (e.key === "Escape" && (state === "access" || state === "data")) goTo("settings");
+  else if (e.key === "Escape" && (state === "welcome" || state === "codex"))
+    extHook("welcome", "escape");
   if (state === "menu" && e.key >= "1" && e.key <= "4") selectMode(MODES[Number(e.key) - 1]);
   if (e.key === "m" || e.key === "M") toggleSound();
   if (e.key === "f" || e.key === "F") toggleFullscreen();
@@ -2178,7 +2274,9 @@ function movePlayer(dt) {
   } else if (targetX !== null) {
     const diff = targetX - player.x;
     desired =
-      Math.abs(diff) < 0.5 ? 0 : Math.max(-maxSpeed, Math.min(maxSpeed, diff * CONFIG.followGain));
+      Math.abs(diff) < 0.5
+        ? 0
+        : Math.max(-maxSpeed, Math.min(maxSpeed, diff * CONFIG.followGain * settings.sensitivity)); // [v1.7.2]
   }
 
   player.vx += (desired - player.vx) * (1 - Math.exp(-CONFIG.accel * dt));
@@ -2248,6 +2346,7 @@ function update(dt) {
   updateEffects(dt);
   movePlayer(dt);
   runTime += dt;
+  extHook("welcome", "tick", dt); // [v1.7.2] suggerimenti della prima volta
   invuln = Math.max(0, invuln - dt);
   magnetTimer = Math.max(0, magnetTimer - dt);
   slowTimer = Math.max(0, slowTimer - dt);
@@ -2307,6 +2406,10 @@ function update(dt) {
       continue;
     }
     it.age += dt;
+    if (it.bad && !it.seen) {
+      it.seen = true; // [v1.7.2] il pipistrello è comparso: scheda del Codex
+      codexSeen(it.kind);
+    }
     it.y += fall * it.speedMul * dt;
     if (it.kind === "zig") it.x = it.baseX + Math.sin(it.age * 3.2 + it.phase) * it.amp;
     if (magnetOn && (it.kind === "coin" || it.kind === "gold")) {
@@ -2337,6 +2440,7 @@ function update(dt) {
           popup(cx, cy, t("shield") + "!", "#4cc9f0");
           shake = 6;
           hitStop = Math.max(hitStop, CONFIG.hitStopShield);
+          vibrate(80); // [v1.7.2]
           checkAch();
         } else if (invuln > 0) {
           return true;
@@ -2350,6 +2454,7 @@ function update(dt) {
           shake = 8;
           flash = 0.5;
           streak = 0;
+          vibrate(120); // [v1.7.2]
         } else {
           lives--;
           SFX.hit();
@@ -2373,6 +2478,8 @@ function update(dt) {
         run.coins++;
         stats.bestStreak = Math.max(stats.bestStreak, streak);
         run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
+        codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
+        if (streak === CONFIG.comboStep) codexSeen("combo");
         const value = (it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult();
         score += value;
         player.pop = it.kind === "gold" ? 1.3 : 1;
@@ -2381,6 +2488,7 @@ function update(dt) {
           run.gold++;
           SFX.gold();
           hitStop = Math.max(hitStop, CONFIG.hitStopGold);
+          vibrate(20); // [v1.7.2]
           burst(cx, cy, "#fff6a8", 18);
           popup(cx, cy, "+" + value, "#fff6a8");
         } else {
@@ -2427,7 +2535,7 @@ function update(dt) {
 function drawWarningMark(cx) {
   if (Math.sin(gameTime * 20) < 0) return;
   ctx.save();
-  ctx.fillStyle = "#ff1744";
+  ctx.fillStyle = batTint("fast"); // [v1.7.2] arancione con "Daltonici"
   ctx.beginPath();
   ctx.moveTo(cx, 6);
   ctx.lineTo(cx + 14, 32);
@@ -2445,7 +2553,7 @@ function drawPowerup(it) {
   const cx = it.x + it.size / 2;
   const cy = it.y + it.size / 2 + Math.sin(gameTime * 4 + it.phase) * 3;
   const r = it.size / 2;
-  const color = it.kind === "shield" ? "#4cc9f0" : it.kind === "magnet" ? "#f72585" : "#9d4edd";
+  const color = powerColor(it.kind);
   ctx.save();
   setGlow(color, 12 + 6 * Math.sin(gameTime * 6 + it.phase));
   ctx.fillStyle = "rgba(16, 0, 43, 0.85)";
@@ -2468,48 +2576,53 @@ function drawPowerup(it) {
   ctx.stroke();
   ctx.restore();
 
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#fff";
-  ctx.fillStyle = color;
-  if (it.kind === "shield") {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - r * 0.55);
-    ctx.lineTo(cx + r * 0.5, cy - r * 0.3);
-    ctx.lineTo(cx + r * 0.5, cy + r * 0.05);
-    ctx.quadraticCurveTo(cx + r * 0.45, cy + r * 0.5, cx, cy + r * 0.65);
-    ctx.quadraticCurveTo(cx - r * 0.45, cy + r * 0.5, cx - r * 0.5, cy + r * 0.05);
-    ctx.lineTo(cx - r * 0.5, cy - r * 0.3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (it.kind === "magnet") {
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = color;
-    ctx.beginPath();
-    ctx.arc(cx, cy - r * 0.05, r * 0.42, Math.PI, 0);
-    ctx.lineTo(cx + r * 0.42, cy + r * 0.5);
-    ctx.moveTo(cx - r * 0.42, cy - r * 0.05);
-    ctx.lineTo(cx - r * 0.42, cy + r * 0.5);
-    ctx.stroke();
-    ctx.strokeStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.42, cy + r * 0.3);
-    ctx.lineTo(cx - r * 0.42, cy + r * 0.5);
-    ctx.moveTo(cx + r * 0.42, cy + r * 0.3);
-    ctx.lineTo(cx + r * 0.42, cy + r * 0.5);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.55, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx, cy - r * 0.38);
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + r * 0.28, cy + r * 0.12);
-    ctx.stroke();
-  }
+  drawPowerIcon(ctx, it.kind, cx, cy, r);
   ctx.restore();
+}
+// [v1.7.2] disegno del simbolo del power-up, usato anche dall'HUD e dal Codex (c = contesto)
+function drawPowerIcon(c, kind, cx, cy, r) {
+  const color = powerColor(kind);
+  c.lineWidth = 2;
+  c.strokeStyle = "#fff";
+  c.fillStyle = color;
+  if (kind === "shield") {
+    c.beginPath();
+    c.moveTo(cx, cy - r * 0.55);
+    c.lineTo(cx + r * 0.5, cy - r * 0.3);
+    c.lineTo(cx + r * 0.5, cy + r * 0.05);
+    c.quadraticCurveTo(cx + r * 0.45, cy + r * 0.5, cx, cy + r * 0.65);
+    c.quadraticCurveTo(cx - r * 0.45, cy + r * 0.5, cx - r * 0.5, cy + r * 0.05);
+    c.lineTo(cx - r * 0.5, cy - r * 0.3);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (kind === "magnet") {
+    c.lineWidth = 4;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(cx, cy - r * 0.05, r * 0.42, Math.PI, 0);
+    c.lineTo(cx + r * 0.42, cy + r * 0.5);
+    c.moveTo(cx - r * 0.42, cy - r * 0.05);
+    c.lineTo(cx - r * 0.42, cy + r * 0.5);
+    c.stroke();
+    c.strokeStyle = "#fff";
+    c.beginPath();
+    c.moveTo(cx - r * 0.42, cy + r * 0.3);
+    c.lineTo(cx - r * 0.42, cy + r * 0.5);
+    c.moveTo(cx + r * 0.42, cy + r * 0.3);
+    c.lineTo(cx + r * 0.42, cy + r * 0.5);
+    c.stroke();
+  } else {
+    c.beginPath();
+    c.arc(cx, cy, r * 0.55, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(cx, cy - r * 0.38);
+    c.moveTo(cx, cy);
+    c.lineTo(cx + r * 0.28, cy + r * 0.12);
+    c.stroke();
+  }
 }
 
 function drawItem(it) {
@@ -2562,13 +2675,36 @@ function drawItem(it) {
   if (it.kind === "fast" && !lowFx) {
     for (let i = 3; i >= 1; i--) {
       ctx.globalAlpha = 0.28 / i;
-      drawSpriteFx(IMG.bat, it.x, it.y - 9 * i, it.size, it.size, "#ff1744", 1, flap, rot);
+      drawSpriteFx(IMG.bat, it.x, it.y - 9 * i, it.size, it.size, batTint("fast"), 1, flap, rot);
     }
     ctx.globalAlpha = 1;
   }
-  if (it.kind === "zig") setGlow("#9bf000", 10);
-  if (it.kind === "fast") setGlow("#ff1744", 12);
+  if (it.kind === "zig") setGlow(batTint("zig"), 10);
+  if (it.kind === "fast") setGlow(batTint("fast"), 12);
   drawSpriteFx(IMG.bat, it.x, it.y, it.size, it.size, "#f72585", 1, flap, rot);
+  // [v1.7.2] "Daltonici": un'onda sotto lo zig-zag (il veloce ha già scia e segnale "!")
+  if (settings.colorblind && it.kind === "zig") {
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = batTint("zig");
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) {
+      const wx = it.x + (it.size * k) / 8;
+      const wy = it.y + it.size + 4 + Math.sin(k * 1.6 + gameTime * 8) * 2.5;
+      if (k === 0) ctx.moveTo(wx, wy);
+      else ctx.lineTo(wx, wy);
+    }
+    ctx.stroke();
+  }
+  // [v1.7.2] "Alto contrasto": anello chiaro intorno ai pipistrelli (sotto il buio della Notte)
+  if (settings.contrast) {
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(it.x + it.size / 2, it.y + it.size / 2, it.size * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -2711,18 +2847,148 @@ function drawFeverUI() {
 
 const FEVER_BANNER_Y = 300; // [audit]
 
+// ---- [v1.7.2] HUD A ICONE ----
+// testo dell'HUD: con "Alto contrasto" ha un bordo scuro spesso
+function hudText(text, x, y, color) {
+  if (settings.contrast) {
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#000";
+    ctx.strokeText(text, x, y);
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+// anello che si svuota in senso orario (frac da 1 a 0)
+function hudRing(cx, cy, r, frac, color) {
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  if (frac <= 0) return;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, frac));
+  ctx.stroke();
+}
+// fulmine della Frenesia (usato anche dal Codex)
+function drawBolt(c, cx, cy, r, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(cx + r * 0.15, cy - r * 0.7);
+  c.lineTo(cx - r * 0.45, cy + r * 0.1);
+  c.lineTo(cx - r * 0.02, cy + r * 0.1);
+  c.lineTo(cx - r * 0.15, cy + r * 0.7);
+  c.lineTo(cx + r * 0.45, cy - r * 0.1);
+  c.lineTo(cx + r * 0.02, cy - r * 0.1);
+  c.closePath();
+  c.fill();
+}
+function hudIcons() {
+  const list = [];
+  if (feverActive())
+    list.push({
+      kind: "fever",
+      color: "#ffb703",
+      frac: feverTimer / CONFIG.feverTime,
+      caption: feverTimer.toFixed(1)
+    });
+  const mult = comboMultiplier();
+  if (mult > 1)
+    list.push({
+      kind: "combo",
+      color: "#ffd60a",
+      // anello = monete verso il moltiplicatore successivo (pieno al massimo)
+      frac: mult >= CONFIG.comboMax ? 1 : (streak % CONFIG.comboStep) / CONFIG.comboStep,
+      caption: String(streak),
+      mult
+    });
+  if (shield) list.push({ kind: "shield", color: powerColor("shield"), frac: 1, pulse: true });
+  if (magnetTimer > 0)
+    list.push({
+      kind: "magnet",
+      color: powerColor("magnet"),
+      frac: magnetTimer / CONFIG.magnetTime,
+      caption: magnetTimer.toFixed(1)
+    });
+  if (slowTimer > 0)
+    list.push({
+      kind: "slow",
+      color: powerColor("slow"),
+      frac: slowTimer / CONFIG.slowTime,
+      caption: slowTimer.toFixed(1)
+    });
+  if (!soundOn) list.push({ kind: "muted", color: "rgba(255, 255, 255, 0.7)", frac: 0 });
+  return list;
+}
+function drawHudIcons() {
+  const r = 13;
+  const y = 52;
+  let x = 10 + r + 2;
+  ctx.save();
+  ctx.textAlign = "center";
+  for (const ic of hudIcons()) {
+    ctx.fillStyle = settings.contrast ? "#000" : "rgba(16, 0, 43, 0.75)";
+    ctx.beginPath();
+    ctx.arc(x, y, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = ic.pulse ? 0.6 + 0.4 * Math.sin(gameTime * 6) : 1;
+    hudRing(x, y, r + 2, ic.frac, ic.color);
+    ctx.globalAlpha = 1;
+    if (ic.kind === "shield" || ic.kind === "magnet" || ic.kind === "slow") {
+      drawPowerIcon(ctx, ic.kind, x, y, r * 1.05);
+    } else if (ic.kind === "fever") {
+      drawBolt(ctx, x, y, r * 0.85, ic.color);
+    } else if (ic.kind === "combo") {
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillStyle = ic.color;
+      ctx.fillText("x" + ic.mult, x, y + 5);
+    } else if (ic.kind === "muted") {
+      // altoparlante barrato
+      ctx.fillStyle = ic.color;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 3);
+      ctx.lineTo(x - 3, y - 3);
+      ctx.lineTo(x + 2, y - 8);
+      ctx.lineTo(x + 2, y + 8);
+      ctx.lineTo(x - 3, y + 3);
+      ctx.lineTo(x - 7, y + 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y + 8);
+      ctx.lineTo(x + 8, y - 8);
+      ctx.stroke();
+    }
+    if (ic.caption) {
+      ctx.font = "bold 11px sans-serif";
+      hudText(ic.caption, x, y + r + 15, ic.color);
+    }
+    x += r * 2 + 12;
+  }
+  ctx.restore();
+}
+
 function drawScene() {
   drawBackground();
+  if (settings.contrast) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)"; // [v1.7.2] "Alto contrasto": sfondo più scuro
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   ctx.save();
-  if (!REDUCED && punch > 0) {
-    const z = 1 + punch * 0.05;
+  const sm = shakeMul(); // [v1.7.2] impostazione "Scuotimento"
+  if (sm > 0 && punch > 0) {
+    const z = 1 + punch * 0.05 * sm;
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(z, z);
     ctx.translate(-canvas.width / 2, -canvas.height / 2);
   }
-  if (shake > 0 && !REDUCED) {
-    ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+  if (shake > 0 && sm > 0) {
+    ctx.translate((Math.random() - 0.5) * shake * 2 * sm, (Math.random() - 0.5) * shake * 2 * sm);
   }
 
   drawWind();
@@ -2819,14 +3085,13 @@ function drawScene() {
   // HUD (non trema)
   ctx.font = "bold 20px sans-serif";
   ctx.textAlign = "left";
-  ctx.fillStyle = "#ffd60a";
-  ctx.fillText(t("points") + ": " + Math.round(displayScore), 10, 27);
+  hudText(t("points") + ": " + Math.round(displayScore), 10, 27, "#ffd60a");
   ctx.textAlign = "right";
-  ctx.fillStyle = "#4cc9f0";
-  ctx.fillText(
+  hudText(
     t("speed") + ": x" + (currentPlayerSpeed() / CONFIG.playerSpeed).toFixed(1),
     canvas.width - 10,
-    27
+    27,
+    "#4cc9f0"
   );
 
   if (mode === "time" || mode === "zen") {
@@ -2834,30 +3099,25 @@ function drawScene() {
     const urgent = mode === "time" && sec <= 10 && Math.sin(gameTime * 10) > 0;
     ctx.textAlign = "center";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillStyle = urgent ? "#ff4d6d" : "#ffffff";
-    ctx.fillText(
+    hudText(
       t("time") + " " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"),
       canvas.width / 2,
-      27
+      27,
+      urgent ? "#ff4d6d" : "#ffffff"
     );
   }
 
+  // [v1.7.2] Frenesia, combo, power-up e muto come icone con timer circolare
+  drawHudIcons();
+
   ctx.font = "bold 14px sans-serif";
   ctx.textAlign = "left";
-  let ly = 48;
+  let ly = 100;
   const line = (text, color) => {
     ctx.fillStyle = color;
     ctx.fillText(text, 10, ly);
     ly += 18;
   };
-  if (feverActive())
-    line(t("fever") + " x" + CONFIG.feverMult + "  " + feverTimer.toFixed(1) + "s", "#ffb703");
-  const mult = comboMultiplier();
-  if (mult > 1) line(t("combo") + " x" + mult + "  (" + streak + ")", "#ffd60a");
-  if (shield) line(t("shield"), "#4cc9f0");
-  if (magnetTimer > 0) line(t("magnet") + " " + magnetTimer.toFixed(1) + "s", "#f72585");
-  if (slowTimer > 0) line(t("slow") + " " + slowTimer.toFixed(1) + "s", "#9d4edd");
-  if (!soundOn) line(t("muted"), "rgba(255, 255, 255, 0.7)");
   if (DEBUG) {
     ctx.font = "12px monospace";
     line(
@@ -2901,11 +3161,12 @@ function drawScene() {
   ctx.font = "bold 15px sans-serif";
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#10002b";
+  const toastY = hudIcons().length ? 104 : 64; // [v1.7.2] sotto le icone dell'HUD
   toasts.slice(0, 2).forEach((ts, i) => {
-    const y = 64 + i * 22;
+    const y = toastY + i * 22;
     ctx.globalAlpha = Math.min(1, ts.life);
     ctx.strokeText(ts.text, canvas.width / 2, y);
-    ctx.fillStyle = "#ffd60a";
+    ctx.fillStyle = ts.color || "#ffd60a"; // [v1.7.2] i suggerimenti hanno un colore proprio
     ctx.fillText(ts.text, canvas.width / 2, y);
   });
   ctx.globalAlpha = 1;
