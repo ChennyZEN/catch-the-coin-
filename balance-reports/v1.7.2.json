@@ -1,0 +1,315 @@
+{
+ "version": "1.7.2",
+ "quick": false,
+ "botVersion": 1,
+ "date": "2026-11-30",
+ "games": 883,
+ "seconds": 499,
+ "fps": {
+  "same": false,
+  "text": "30 Hz = 789 punti, 114 monete, 252 oggetti (impronta ba35c306); 60 Hz = 953 punti, 120 monete, 256 oggetti (impronta af9589ae); 144 Hz = 936 punti, 118 monete, 256 oggetti (impronta 67696b02)"
+ },
+ "metrics": {
+  "classic": {
+   "principiante": {
+    "games": 400,
+    "capped": 0,
+    "secMedian": 60.97,
+    "secP25": 33.5,
+    "secP75": 91.67,
+    "under30": 15.8,
+    "stageMedian": 3,
+    "reach": {
+     "2": 88.3,
+     "3": 62,
+     "5": 32,
+     "10": 1.5,
+     "15": 0
+    },
+    "scoreMedian": 249,
+    "feversPerGame": 2.03,
+    "shieldsPerGame": 0.91,
+    "causes": {
+     "wave_arrow": 9.8,
+     "bat_zig": 4,
+     "wave_stairs": 19.5,
+     "bat_bat": 35,
+     "wave_wall": 10.5,
+     "wave_checker": 4.8,
+     "wave_snake": 6.5,
+     "bat_fast": 6.3,
+     "wave_pincer": 3.8
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 39,
+      "seen": 264,
+      "rate": 14.8
+     },
+     "checker": {
+      "deaths": 19,
+      "seen": 50,
+      "rate": 38
+     },
+     "pincer": {
+      "deaths": 15,
+      "seen": 86,
+      "rate": 17.4
+     },
+     "snake": {
+      "deaths": 26,
+      "seen": 134,
+      "rate": 19.4
+     },
+     "stairs": {
+      "deaths": 78,
+      "seen": 277,
+      "rate": 28.2
+     },
+     "wall": {
+      "deaths": 42,
+      "seen": 234,
+      "rate": 17.9
+     }
+    },
+    "hazard": {
+     "normal": 0.322,
+     "wave": 4.455,
+     "gust": 2.17,
+     "night": 1.242,
+     "fever": 1.112
+    },
+    "deaths": 400,
+    "unescapable": 0
+   },
+   "medio": {
+    "games": 200,
+    "capped": 0,
+    "secMedian": 136.57,
+    "secP25": 77.12,
+    "secP75": 236.82,
+    "under30": 2.5,
+    "stageMedian": 8,
+    "reach": {
+     "2": 99,
+     "3": 87.5,
+     "5": 77,
+     "10": 41.5,
+     "15": 15
+    },
+    "scoreMedian": 844,
+    "feversPerGame": 5.24,
+    "shieldsPerGame": 1.76,
+    "causes": {
+     "wave_checker": 14,
+     "wave_stairs": 17.5,
+     "bat_bat": 17.5,
+     "bat_fast": 17.5,
+     "wave_wall": 9,
+     "wave_arrow": 7,
+     "bat_zig": 1.5,
+     "wave_snake": 7,
+     "wave_pincer": 9
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 14,
+      "seen": 305,
+      "rate": 4.6
+     },
+     "checker": {
+      "deaths": 28,
+      "seen": 172,
+      "rate": 16.3
+     },
+     "pincer": {
+      "deaths": 18,
+      "seen": 198,
+      "rate": 9.1
+     },
+     "snake": {
+      "deaths": 14,
+      "seen": 251,
+      "rate": 5.6
+     },
+     "stairs": {
+      "deaths": 35,
+      "seen": 329,
+      "rate": 10.6
+     },
+     "wall": {
+      "deaths": 18,
+      "seen": 272,
+      "rate": 6.6
+     }
+    },
+    "hazard": {
+     "normal": 0.093,
+     "wave": 1.813,
+     "gust": 0.223,
+     "night": 0.52,
+     "fever": 0.4
+    },
+    "deaths": 200,
+    "unescapable": 0
+   },
+   "esperto": {
+    "games": 60,
+    "capped": 17,
+    "secMedian": 822.2,
+    "secP25": 619.2,
+    "secP75": 900,
+    "under30": 0,
+    "stageMedian": 27,
+    "reach": {
+     "2": 100,
+     "3": 98.3,
+     "5": 95,
+     "10": 90,
+     "15": 90
+    },
+    "scoreMedian": 1952,
+    "feversPerGame": 11.53,
+    "shieldsPerGame": 2.6,
+    "causes": {
+     "wave_checker": 16.3,
+     "bat_fast": 48.8,
+     "wave_wall": 9.3,
+     "wave_stairs": 11.6,
+     "wave_snake": 4.7,
+     "bat_zig": 4.7,
+     "bat_bat": 4.7
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 0,
+      "seen": 263,
+      "rate": 0
+     },
+     "checker": {
+      "deaths": 7,
+      "seen": 176,
+      "rate": 4
+     },
+     "pincer": {
+      "deaths": 0,
+      "seen": 226,
+      "rate": 0
+     },
+     "snake": {
+      "deaths": 2,
+      "seen": 217,
+      "rate": 0.9
+     },
+     "stairs": {
+      "deaths": 5,
+      "seen": 251,
+      "rate": 2
+     },
+     "wall": {
+      "deaths": 4,
+      "seen": 250,
+      "rate": 1.6
+     }
+    },
+    "hazard": {
+     "normal": 0.041,
+     "wave": 0.331,
+     "gust": 0,
+     "night": 0.067,
+     "fever": 0.061
+    },
+    "deaths": 43,
+    "unescapable": 0
+   },
+   "ottimo": {
+    "games": 20,
+    "capped": 9,
+    "secMedian": 885.55,
+    "secP25": 683.83,
+    "secP75": 900,
+    "under30": 0,
+    "stageMedian": 30,
+    "reach": {
+     "2": 100,
+     "3": 100,
+     "5": 100,
+     "10": 100,
+     "15": 100
+    },
+    "scoreMedian": 2265,
+    "feversPerGame": 12.8,
+    "shieldsPerGame": 1.85,
+    "causes": {
+     "bat_fast": 81.8,
+     "wave_stairs": 9.1,
+     "wave_checker": 9.1
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 0,
+      "seen": 105,
+      "rate": 0
+     },
+     "checker": {
+      "deaths": 1,
+      "seen": 77,
+      "rate": 1.3
+     },
+     "pincer": {
+      "deaths": 0,
+      "seen": 79,
+      "rate": 0
+     },
+     "snake": {
+      "deaths": 0,
+      "seen": 97,
+      "rate": 0
+     },
+     "stairs": {
+      "deaths": 1,
+      "seen": 89,
+      "rate": 1.1
+     },
+     "wall": {
+      "deaths": 0,
+      "seen": 89,
+      "rate": 0
+     }
+    },
+    "hazard": {
+     "normal": 0.044,
+     "wave": 0.095,
+     "gust": 0,
+     "night": 0.038,
+     "fever": 0
+    },
+    "deaths": 11,
+    "unescapable": 0
+   }
+  },
+  "other": [
+   {
+    "mode": "time",
+    "games": 100,
+    "scoreMedian": 323,
+    "coinsMedian": 55
+   },
+   {
+    "mode": "zen",
+    "games": 100,
+    "scoreMedian": 1321,
+    "coinsMedian": 153
+   }
+  ]
+ },
+ "block": [
+  "La stessa Daily dà partite diverse a 30/60/144 Hz: 30 Hz = 789 punti, 114 monete, 252 oggetti (impronta ba35c306); 60 Hz = 953 punti, 120 monete, 256 oggetti (impronta af9589ae); 144 Hz = 936 punti, 118 monete, 256 oggetti (impronta 67696b02)."
+ ],
+ "warn": [
+  "Ondata Scacchiera: mortalità Principiante 38% (oltre il 30%)."
+ ],
+ "tips": [
+  "Scacchiera: falla comparire più tardi (`PATTERNS.checker.from`) o rallenta le righe del suo livello (`waveRowTime`)."
+ ]
+}

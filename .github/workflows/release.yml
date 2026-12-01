@@ -53,6 +53,29 @@ jobs:
           python3 -c "import json; json.load(open('manifest.json')); json.load(open('package.json'))"
           grep -q 'const VERSION = "' sw.js
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests and balance bot
+        run: |
+          node tests/run.js --quiet
+          # the full report (npm run balance) must be committed and match the current game files
+          node tools/balance/run.js --check
+          # quick run on the CI machine: blocks the release on an impossible trap, fps drift or a crash
+          node tools/balance/run.js --quick --out balance-ci
+
+      - name: Keep the balance reports as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: balance-v${{ steps.ver.outputs.version }}
+          path: |
+            balance-ci
+            balance-reports/v${{ steps.ver.outputs.version }}.md
+          if-no-files-found: ignore
+
       - name: Build the game folder and the zip
         env:
           VERSION: ${{ steps.ver.outputs.version }}
@@ -87,10 +110,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           NOTES="release-notes/${TAG}.md"
+          ASSETS="catch-the-coin-v${VERSION}.zip"
+          # balance report of this version (npm run balance), attached as balance-report-vX.Y.Z.md
+          if [ -f "balance-reports/v${VERSION}.md" ]; then
+            cp "balance-reports/v${VERSION}.md" "balance-report-v${VERSION}.md"
+            ASSETS="$ASSETS balance-report-v${VERSION}.md"
+          fi
           if [ -f "$NOTES" ]; then
-            gh release create "$TAG" "catch-the-coin-v${VERSION}.zip" --title "$TAG" --notes-file "$NOTES"
+            gh release create "$TAG" $ASSETS --title "$TAG" --notes-file "$NOTES"
           else
-            gh release create "$TAG" "catch-the-coin-v${VERSION}.zip" --title "$TAG" --generate-notes
+            gh release create "$TAG" $ASSETS --title "$TAG" --generate-notes
           fi
 
       - name: Install butler

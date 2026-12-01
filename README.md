@@ -10,11 +10,22 @@ A small browser arcade game: move your character, collect coins and dodge the ba
 - Arrow keys or A / D: move (mouse / touch also supported)
 - P or Esc: pause
 - Space or Enter: start or restart
+- F or the full screen button (top right): full screen
 
 ## Run locally
 Open the project folder in VS Code and launch `index.html` with the Live Server extension.
 
+## Balance bot
+`npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. A report is made before every release and compared with the previous version.
+
 ## Version history 
+
+### v1.8.0
+- Full screen on PC and phones: full screen button, F key, automatic on the first START on touch devices, and the Windows app opens in full screen
+- The playing field fills the screen (same 3:4 field for everyone, sharper graphics); the stage scenery continues around it
+- Easier to read for beginners: a ground mark shows where a bat is about to land, and stage and wave titles sit higher and smaller
+- Balance tuned with the balance bot: a slower start, slightly smaller bat hitboxes in the first five stages, Snake and Checkerboard waves arrive later, a longer warning for fast bats when the game is fast, and more items late in the run
+- Same game at any frame rate: the Daily Challenge now plays the same on 30, 60 and 144 Hz screens
 
 ### v1.7.2
 - Welcome tour on first launch, plus short tips the first time you meet something new

@@ -9,6 +9,39 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false; // pixel art nitida
 
+// ---- [v1.8.0] CAMPO DI GIOCO E SCHERMO ----
+// Il campo resta 480x640 logici per tutti (equità e Daily uguali su ogni dispositivo).
+// Il canvas copre tutto lo schermo: il campo è ingrandito al massimo e centrato,
+// fuori dal campo continua lo scenario dello stage, più scuro.
+const FIELD_W = 480;
+const FIELD_H = 640;
+const STEP = 1 / 240; // passo fisso della logica: stessa partita a 30, 60 o 144 Hz
+const view = { s: 1, ox: 0, oy: 0, dpr: 1, w: FIELD_W, h: FIELD_H };
+function resizeCanvas() {
+  const w = window.innerWidth || FIELD_W;
+  const h = window.innerHeight || FIELD_H;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // massimo 2: nitido ma leggero
+  const bw = Math.round(w * dpr);
+  const bh = Math.round(h * dpr);
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+  view.dpr = dpr;
+  view.w = w;
+  view.h = h;
+  // aree sicure dei telefoni con notch (variabili --sat/--sar/--sab/--sal di style.css)
+  const cs = typeof getComputedStyle === "function" ? getComputedStyle(document.documentElement) : null;
+  const inset = (k) => (cs && parseFloat(cs.getPropertyValue(k))) || 0;
+  const it = inset("--sat"), ir = inset("--sar"), ib = inset("--sab"), il = inset("--sal");
+  view.s = Math.min((w - il - ir) / FIELD_W, (h - it - ib) / FIELD_H);
+  view.ox = il + (w - il - ir - FIELD_W * view.s) / 2;
+  view.oy = it + (h - it - ib - FIELD_H * view.s) / 2;
+  ctx.imageSmoothingEnabled = false; // cambiare le dimensioni del canvas azzera il contesto
+  // i menu HTML hanno esattamente la stessa larghezza del campo (variabile CSS --fw)
+  document.documentElement.style.setProperty("--fw", FIELD_W * view.s + "px");
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
 // Parametri di prova nell'indirizzo:
 // ?debug  mostra hitbox e dati          ?test  stage corti, frenesia e vento rapidi
 // ?pattern=stairs  forza lo schema delle ondate (wall, stairs, arrow, snake, pincer, checker)
@@ -75,8 +108,8 @@ const CONFIG = {
   playerSpeedGain: 8, // quanta velocità in più per ogni moneta raccolta
   playerSpeedMax: 1000, // limite massimo
   spawnInterval: 0.8, // secondi tra un oggetto e l'altro (all'inizio)
-  itemSpeed: 300, // velocità iniziale di caduta
-  itemSpeedGain: 3, // aumento della caduta per ogni moneta raccolta
+  itemSpeed: 270, // velocità iniziale di caduta ([v1.8.0] era 300: primi stage più lenti)
+  itemSpeedGain: 3.5, // aumento per moneta ([v1.8.0] era 3: dalla moneta 60 velocità uguale a prima)
   lives: 1, // Classic e Daily: una sola vita
   playerW: 50,
   playerH: 40,
@@ -86,6 +119,8 @@ const CONFIG = {
   // ---- v1.2.0 ----
   playerHitbox: 0.8,
   batHitbox: 0.7,
+  batHitboxEarly: 0.62, // [v1.8.0] nei primi stage: il passo fisso a 240/s conta anche gli sfiori di pochi pixel
+  batHitboxEarlyStages: 5, // per quanti stage vale batHitboxEarly (stage 1-5)
   coinHitbox: 1.0,
   laneWindow: 1.2,
   safeLaneWidth: 60,
@@ -116,6 +151,7 @@ const CONFIG = {
   fastChance: 0.2,
   fastMul: 1.6,
   fastWarning: 0.6,
+  fastWarnTotal: 1.2, // [v1.8.0] avviso + discesa del pipistrello veloce durano almeno 1,2 s
   waveWarning: 1.6,
   waveColumns: 6, // non modificare: gli schemi delle ondate usano 6 colonne
   musicRateMax: 1.25,
@@ -139,11 +175,11 @@ const CONFIG = {
   badStart: 0.28, // probabilità di pipistrello all'inizio
   badRamp: 0.012, // aumento per moneta raccolta
   badMax: 0.5, // massimo fino allo stage 5
-  badLate: 0.55, // dallo stage 6 in poi
-  spawnMin: 0.55, // l'intervallo tra oggetti scende fino a qui
+  badLate: 0.6, // dallo stage 6 in poi ([v1.8.0] era 0.55: sfida alta per chi è bravo)
+  spawnMin: 0.48, // l'intervallo tra oggetti scende fino a qui ([v1.8.0] era 0.55)
   spawnRamp: 0.0035, // di quanto scende per moneta
   fallGainFrom: 60, // dopo questa moneta la caduta accelera più piano
-  fallGainLate: 1.8,
+  fallGainLate: 1.5, // [v1.8.0] era 1.8: la caduta cresce meno, ma arrivano più oggetti
   calmTime: 2.5, // respiro senza pipistrelli dopo un'ondata
 
   // ---- [v1.7.0] near-miss (sfioro) ----
@@ -178,7 +214,7 @@ const CONFIG = {
   windPerStage: 8,
 
   // ---- [v1.7.0] ondate disegnate a mano ----
-  waveRowTime: [0.6, 0.5, 0.42], // secondi tra una riga e l'altra (per livello di difficoltà)
+  waveRowTime: [0.7, 0.5, 0.42], // secondi tra una riga e l'altra per livello ([v1.8.0] il primo era 0.6)
 
   // ---- [v1.7.0] impatto ----
   hitStopDeath: 0.12,
@@ -291,6 +327,7 @@ const I18N = {
     htp_modes: "Daily: same seed for everyone. Time Attack: bats cost 5 seconds. Zen: no bats.",
     htp_skins: "Skins: unlock new looks with your total coins (500 and 1000) in Customize.",
     htp_keys: "Keys: P pause · M mute · F fullscreen · 1-4 choose a mode · Esc back.",
+    htp_full: "Full screen: the corners button (top right) or F. On iPhone, tap Share › Add to Home Screen to play without the browser bar.", // [v1.8.0]
     st_games: "Games played",
     st_time: "Time played",
     st_coins: "Coins caught",
@@ -424,6 +461,7 @@ const I18N = {
       "Giornaliera: stesso seme per tutti. Time Attack: i pipistrelli costano 5 secondi. Zen: niente pipistrelli.",
     htp_skins: "Skin: sblocca nuovi look con le monete totali (500 e 1000) in Personalizza.",
     htp_keys: "Tasti: P pausa · M muto · F schermo intero · 1-4 scegli modalità · Esc indietro.",
+    htp_full: "Schermo intero: pulsante con i quattro angoli (in alto a destra) o F. Su iPhone tocca Condividi › Aggiungi alla schermata Home per giocare senza la barra del browser.", // [v1.8.0]
     st_games: "Partite giocate",
     st_time: "Tempo di gioco",
     st_coins: "Monete raccolte",
@@ -584,7 +622,9 @@ const settings = {
   contrast: false,
   sensitivity: 1, // da 0.5 a 1.5, solo mouse e touch
   vibrate: IS_TOUCH,
-  welcomeDone: false // benvenuto già visto (welcome.js)
+  welcomeDone: false, // benvenuto già visto (welcome.js)
+  autoFullscreen: IS_TOUCH, // [v1.8.0] schermo intero al primo START (solo touch)
+  aids: true // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
 };
 try {
   const saved = JSON.parse(localStorage.getItem("ctcSettings"));
@@ -605,6 +645,9 @@ try {
       settings.sensitivity = Math.min(1.5, Math.max(0.5, Math.round(saved.sensitivity * 10) / 10));
     if (typeof saved.vibrate === "boolean") settings.vibrate = saved.vibrate;
     if (typeof saved.welcomeDone === "boolean") settings.welcomeDone = saved.welcomeDone;
+    // [v1.8.0]
+    if (typeof saved.autoFullscreen === "boolean") settings.autoFullscreen = saved.autoFullscreen;
+    if (typeof saved.aids === "boolean") settings.aids = saved.aids;
   }
 } catch (e) {}
 soundOn = settings.sound;
@@ -1101,7 +1144,7 @@ const RAIN = Array.from({ length: 45 }, () => ({
 const THEME_GRADS = [];
 function themeGradient(idx) {
   if (THEME_GRADS[idx]) return THEME_GRADS[idx];
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  const g = ctx.createLinearGradient(0, 0, 0, FIELD_H);
   if (idx === 0) {
     g.addColorStop(0, "#10002b");
     g.addColorStop(0.55, "#240046");
@@ -1123,7 +1166,7 @@ function drawTheme(idx, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = themeGradient(idx);
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, FIELD_W, FIELD_H);
 
   if (idx === 0) {
     ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
@@ -1156,14 +1199,14 @@ function drawTheme(idx, alpha) {
     ctx.beginPath();
     const tilt = windCur * 0.04; // [v1.7.0] la pioggia si inclina con il vento
     for (const r of RAIN) {
-      const y = (r.y + gameTime * r.s) % (canvas.height + 20);
+      const y = (r.y + gameTime * r.s) % (FIELD_H + 20);
       ctx.moveTo(r.x, y);
       ctx.lineTo(r.x - 3 + tilt, y + r.l);
     }
     ctx.stroke();
     if (!REDUCED && Math.sin(gameTime * 0.9) * Math.sin(gameTime * 2.3) > 0.93) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, FIELD_W, FIELD_H);
     }
   }
   ctx.restore();
@@ -1186,6 +1229,10 @@ function biomeActive() {
 
 function progress() {
   return coinsCaught * (mode === "zen" ? CONFIG.zenRamp : 1);
+}
+// [v1.8.0] hitbox dei pipistrelli: un po' più piccola nei primi stage (vedi balance-reports/v1.8.0.md)
+function batHitboxNow() {
+  return stage < CONFIG.batHitboxEarlyStages ? CONFIG.batHitboxEarly : CONFIG.batHitbox;
 }
 function currentPlayerSpeed() {
   return Math.min(CONFIG.playerSpeed + progress() * CONFIG.playerSpeedGain, CONFIG.playerSpeedMax);
@@ -1233,7 +1280,7 @@ function addFever(amount) {
 function startFever() {
   feverTimer = CONFIG.feverTime;
   feverMeter = 1;
-  feverFlash = 1;
+  feverFlash = 0.7; // [v1.8.0] era 1 s: la scritta copre il campo per meno tempo
   punch = Math.max(punch, 0.6);
   hitStop = Math.max(hitStop, CONFIG.hitStopFever);
   stats.fevers++;
@@ -1312,8 +1359,8 @@ function resetGame() {
   score = 0;
   lives = CONFIG.lives;
   player = {
-    x: canvas.width / 2 - CONFIG.playerW / 2,
-    y: canvas.height - CONFIG.playerH - 10,
+    x: FIELD_W / 2 - CONFIG.playerW / 2,
+    y: FIELD_H - CONFIG.playerH - 10,
     w: CONFIG.playerW,
     h: CONFIG.playerH,
     lean: 0,
@@ -1509,12 +1556,38 @@ function togglePause() {
   if (state === "playing") state = "paused";
   else if (state === "paused") state = "playing";
 }
-function toggleFullscreen() {
+// [v1.8.0] schermo intero: browser su PC e Android, exe. iPhone non lo permette alle pagine
+// (lì il pulsante non compare); dentro un iframe solo se la pagina lo consente (Itch.io).
+const FS_OK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function lockPortrait() {
+  try {
+    if (IS_TOUCH && screen.orientation && screen.orientation.lock)
+      screen.orientation.lock("portrait").catch(() => {});
+  } catch (e) {}
+}
+function enterFullscreen() {
   const root = document.documentElement;
-  if (!document.fullscreenElement) {
-    if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
-  } else if (document.exitFullscreen) {
-    document.exitFullscreen();
+  const req = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!FS_OK || !req || isFullscreen()) return;
+  try {
+    const p = req.call(root, { navigationUI: "hide" });
+    if (p && p.then) p.then(lockPortrait).catch(() => {});
+  } catch (e) {}
+}
+function toggleFullscreen() {
+  if (!isFullscreen()) {
+    enterFullscreen();
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) {
+      try {
+        const p = exit.call(document);
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {}
+    }
   }
 }
 function activatePowerup(kind) {
@@ -1600,9 +1673,9 @@ const PATTERNS = {
   wall: { from: 1, build: buildWall },
   stairs: { from: 1, build: buildStairs },
   arrow: { from: 1, build: buildArrow },
-  snake: { from: 2, build: buildSnake },
+  snake: { from: 3, build: buildSnake }, // [v1.8.0] dallo stage 4 (prima dal 3)
   pincer: { from: 3, build: buildPincer },
-  checker: { from: 4, build: buildChecker }
+  checker: { from: 5, build: buildChecker } // [v1.8.0] dallo stage 6 (prima dal 5)
 };
 
 // Trova un percorso sicuro: una colonna libera per riga, con salti di al massimo una colonna
@@ -1659,7 +1732,7 @@ function buildWavePlan() {
 function spawnWave() {
   useRng(200000 + stage);
   const cols = 6;
-  const colW = canvas.width / cols;
+  const colW = FIELD_W / cols;
   if (mode === "zen") {
     for (let c = 0; c < cols; c++) {
       const kind = rnd() < 0.15 ? "gold" : "coin";
@@ -1957,7 +2030,7 @@ function batBlock(it) {
   return [it.baseX - CONFIG.playerW - pad, it.baseX + it.size + pad];
 }
 function hasSafeLane(cand) {
-  const maxX = canvas.width - CONFIG.playerW;
+  const maxX = FIELD_W - CONFIG.playerW;
   const range = currentFall() * CONFIG.laneWindow;
   const blocked = [batBlock(cand)];
   for (const it of items) {
@@ -1973,13 +2046,13 @@ function hasSafeLane(cand) {
 }
 function freeX(size = CONFIG.itemSize) {
   for (let i = 0; i < 12; i++) {
-    const x = rnd() * (canvas.width - size);
+    const x = rnd() * (FIELD_W - size);
     if (
       items.every((o) => o.y > CONFIG.itemSize * 1.5 || Math.abs(o.x - x) > CONFIG.itemSize * 1.3)
     )
       return x;
   }
-  return rnd() * (canvas.width - size);
+  return rnd() * (FIELD_W - size);
 }
 function makeItem(x, kind) {
   const bad = kind === "bat" || kind === "zig" || kind === "fast";
@@ -2002,12 +2075,14 @@ function makeItem(x, kind) {
   };
   if (kind === "zig") {
     it.amp = CONFIG.zigAmp;
-    it.baseX = Math.min(canvas.width - size - it.amp, Math.max(it.amp, x));
+    it.baseX = Math.min(FIELD_W - size - it.amp, Math.max(it.amp, x));
     it.x = it.baseX;
   }
   if (kind === "fast") {
     it.speedMul = CONFIG.fastMul;
-    it.delay = CONFIG.fastWarning;
+    // [v1.8.0] quando la caduta è rapida l'avviso dura di più: avviso + discesa >= fastWarnTotal
+    const travel = (FIELD_H - 20) / (currentFall() * CONFIG.fastMul);
+    it.delay = Math.max(CONFIG.fastWarning, CONFIG.fastWarnTotal - travel);
   }
   return it;
 }
@@ -2055,7 +2130,11 @@ function onClick(id, action) {
     b.blur();
   });
 }
-onClick("btn-start", startGame);
+onClick("btn-start", () => {
+  if (settings.autoFullscreen && IS_TOUCH) enterFullscreen(); // [v1.8.0] solo dopo un tocco
+  startGame();
+});
+onClick("btn-fullscreen", toggleFullscreen); // [v1.8.0]
 onClick("btn-skins", () => goTo("skins"));
 onClick("btn-howto", () => goTo("howto"));
 onClick("btn-stats", () => goTo("stats"));
@@ -2190,6 +2269,11 @@ function syncScreens() {
   };
   for (const key in map) map[key].classList.toggle("hidden", state !== key);
   el.pauseBtn.classList.toggle("hidden", state !== "playing");
+  // [v1.8.0] pulsante schermo intero nel menu, in pausa e a fine partita
+  $("btn-fullscreen").classList.toggle(
+    "hidden",
+    !FS_OK || !["menu", "paused", "gameover", "settings", "access"].includes(state)
+  );
   if (state === "menu") refreshModeUI();
   if (state === "menu") reloadIfUpdated(); // [audit]
   if (state === "skins") renderSkins();
@@ -2203,8 +2287,9 @@ function syncScreens() {
 
 // ---- INPUT ----
 function setTargetFromPointer(e) {
+  // [v1.8.0] dallo schermo alle coordinate del campo (il canvas copre tutto lo schermo)
   const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) * (canvas.width / r.width);
+  const x = (e.clientX - r.left - view.ox) / view.s;
   targetX = x - player.w / 2;
 }
 
@@ -2286,8 +2371,8 @@ function movePlayer(dt) {
   if (player.x < 0) {
     player.x = 0;
     player.vx = 0;
-  } else if (player.x > canvas.width - player.w) {
-    player.x = canvas.width - player.w;
+  } else if (player.x > FIELD_W - player.w) {
+    player.x = FIELD_W - player.w;
     player.vx = 0;
   }
 
@@ -2427,7 +2512,7 @@ function update(dt) {
   const pBox = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
   items = items.filter((it) => {
     if (it.delay > 0) return true;
-    const iBox = box(it.x, it.y, it.size, it.size, it.bad ? CONFIG.batHitbox : CONFIG.coinHitbox);
+    const iBox = box(it.x, it.y, it.size, it.size, it.bad ? batHitboxNow() : CONFIG.coinHitbox);
     if (overlaps(pBox, iBox)) {
       const cx = it.x + it.size / 2;
       const cy = it.y + it.size / 2;
@@ -2518,7 +2603,7 @@ function update(dt) {
       }
     }
 
-    if (it.y > canvas.height) {
+    if (it.y > FIELD_H) {
       if (it.kind === "coin" || it.kind === "gold") {
         streak = 0;
         if (!feverActive()) feverMeter = Math.max(0, feverMeter - CONFIG.feverMissLoss);
@@ -2718,7 +2803,7 @@ function drawWind() {
   ctx.strokeStyle = "#cfe3ff";
   ctx.lineWidth = 4;
   ctx.globalAlpha = strong ? 0.5 : 0.45 + 0.3 * Math.sin(gameTime * 14);
-  const baseX = windDir > 0 ? 36 : canvas.width - 36;
+  const baseX = windDir > 0 ? 36 : FIELD_W - 36;
   for (const y of [250, 330]) {
     for (let i = 0; i < 3; i++) {
       const x = baseX + windDir * (i * 26);
@@ -2733,9 +2818,9 @@ function drawWind() {
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.25;
     for (let i = 0; i < 9; i++) {
-      const y = (i * 71 + gameTime * 40) % canvas.height;
-      const x = (gameTime * 900 * windDir + i * 97) % (canvas.width + 160);
-      const xx = windDir > 0 ? x - 80 : canvas.width - x + 80;
+      const y = (i * 71 + gameTime * 40) % FIELD_H;
+      const x = (gameTime * 900 * windDir + i * 97) % (FIELD_W + 160);
+      const xx = windDir > 0 ? x - 80 : FIELD_W - x + 80;
       ctx.beginPath();
       ctx.moveTo(xx, y);
       ctx.lineTo(xx + windDir * 60, y);
@@ -2746,7 +2831,7 @@ function drawWind() {
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#cfe3ff";
-    ctx.fillText(t("wind"), canvas.width / 2, 120);
+    ctx.fillText(t("wind"), FIELD_W / 2, 120);
   }
   ctx.restore();
 }
@@ -2783,7 +2868,7 @@ function drawNight() {
   ctx.globalAlpha = a0 * nightAmt;
   ctx.translate(cx, cy);
   ctx.fillStyle = nightGradient(R);
-  ctx.fillRect(-40 - cx, -40 - cy, canvas.width + 80, canvas.height + 80);
+  ctx.fillRect(-40 - cx, -40 - cy, FIELD_W + 80, FIELD_H + 80);
   ctx.translate(-cx, -cy);
 
   for (const it of items) {
@@ -2806,7 +2891,7 @@ function drawNight() {
 let feverBarGrad = null; // [audit] creati una volta sola
 let feverEdgeGrad = null;
 function drawFeverUI() {
-  const w = canvas.width;
+  const w = FIELD_W;
   ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
   ctx.fillRect(0, 0, w, 6);
   if (feverMeter > 0) {
@@ -2827,11 +2912,11 @@ function drawFeverUI() {
     if (!feverEdgeGrad) {
       feverEdgeGrad = ctx.createRadialGradient(
         w / 2,
-        canvas.height / 2,
-        canvas.height * 0.35,
+        FIELD_H / 2,
+        FIELD_H * 0.35,
         w / 2,
-        canvas.height / 2,
-        canvas.height * 0.75
+        FIELD_H / 2,
+        FIELD_H * 0.75
       );
       feverEdgeGrad.addColorStop(0, "rgba(255, 214, 10, 0)");
       feverEdgeGrad.addColorStop(1, "rgba(255, 160, 0, 1)");
@@ -2840,12 +2925,45 @@ function drawFeverUI() {
     const a0 = ctx.globalAlpha;
     ctx.globalAlpha = a0 * a;
     ctx.fillStyle = feverEdgeGrad;
-    ctx.fillRect(0, 0, w, canvas.height);
+    ctx.fillRect(0, 0, w, FIELD_H);
     ctx.globalAlpha = a0;
   }
 }
 
-const FEVER_BANNER_Y = 300; // [audit]
+// [v1.8.0] aiuto visivo: un segno luminoso a terra, sotto i pipistrelli che stanno per arrivare
+// all'altezza del personaggio (ultimi 0,8 s). Aiuta tutti allo stesso modo: non cambia le regole.
+function drawGroundMarks() {
+  const fall = currentFall() * slowCur;
+  const y = player.y + player.h + 4;
+  for (const it of items) {
+    if (!it.bad || it.delay > 0) continue;
+    const dy = player.y - (it.y + it.size);
+    const tArr = dy / (fall * it.speedMul);
+    if (tArr <= 0 || tArr > 0.8) continue;
+    const k = 1 - tArr / 0.8;
+    const cx = it.x + it.size / 2;
+    const col = batTint(it.kind);
+    // colonna di luce che sale dal suolo: si vede anche con la coda dell'occhio
+    if (!lowFx) {
+      const g = ctx.createLinearGradient(0, y - 44, 0, y);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, col);
+      ctx.globalAlpha = 0.15 + 0.35 * k;
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - it.size * 0.4, y - 44, it.size * 0.8, 44);
+    }
+    ctx.globalAlpha = 0.45 + 0.55 * k;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(cx, y, it.size * (0.4 + 0.25 * k), 4 + 2 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+const FEVER_BANNER_Y = 252; // [audit] era 300; [v1.8.0] scritte nel terzo alto, più piccole
 
 // ---- [v1.7.2] HUD A ICONE ----
 // testo dell'HUD: con "Alto contrasto" ha un bordo scuro spesso
@@ -2976,16 +3094,16 @@ function drawScene() {
   drawBackground();
   if (settings.contrast) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)"; // [v1.7.2] "Alto contrasto": sfondo più scuro
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, FIELD_W, FIELD_H);
   }
 
   ctx.save();
   const sm = shakeMul(); // [v1.7.2] impostazione "Scuotimento"
   if (sm > 0 && punch > 0) {
     const z = 1 + punch * 0.05 * sm;
-    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.translate(FIELD_W / 2, FIELD_H / 2);
     ctx.scale(z, z);
-    ctx.translate(-canvas.width / 2, -canvas.height / 2);
+    ctx.translate(-FIELD_W / 2, -FIELD_H / 2);
   }
   if (shake > 0 && sm > 0) {
     ctx.translate((Math.random() - 0.5) * shake * 2 * sm, (Math.random() - 0.5) * shake * 2 * sm);
@@ -2994,11 +3112,11 @@ function drawScene() {
   drawWind();
 
   if (wavePending && mode !== "zen") {
-    const colW = canvas.width / CONFIG.waveColumns;
+    const colW = FIELD_W / CONFIG.waveColumns;
     const cx = waveGap * colW + colW / 2;
     const bob = Math.sin(gameTime * 10) * 4;
     ctx.fillStyle = "rgba(76, 201, 240, 0.12)";
-    ctx.fillRect(waveGap * colW, 0, colW, canvas.height);
+    ctx.fillRect(waveGap * colW, 0, colW, FIELD_H);
     ctx.fillStyle = "rgba(76, 201, 240, 0.85)";
     ctx.beginPath();
     ctx.moveTo(cx - 14, 60 + bob);
@@ -3009,6 +3127,7 @@ function drawScene() {
   }
 
   for (const it of items) drawItem(it);
+  if (settings.aids) drawGroundMarks(); // [v1.8.0]
 
   const flicker = invuln > 0 && Math.sin(gameTime * 40) < 0;
   if (!playerHidden && !flicker) {
@@ -3073,7 +3192,7 @@ function drawScene() {
     ctx.strokeStyle = "rgba(125, 249, 255, 0.5)";
     ctx.strokeRect(pb.x - CONFIG.grazeDist, pb.y, pb.w + CONFIG.grazeDist * 2, pb.h); // zona di sfioro
     for (const it of items) {
-      const b = box(it.x, it.y, it.size, it.size, it.bad ? CONFIG.batHitbox : CONFIG.coinHitbox);
+      const b = box(it.x, it.y, it.size, it.size, it.bad ? batHitboxNow() : CONFIG.coinHitbox);
       ctx.strokeStyle = it.bad ? "#ff0044" : "#00ffff";
       ctx.strokeRect(b.x, b.y, b.w, b.h);
     }
@@ -3089,7 +3208,7 @@ function drawScene() {
   ctx.textAlign = "right";
   hudText(
     t("speed") + ": x" + (currentPlayerSpeed() / CONFIG.playerSpeed).toFixed(1),
-    canvas.width - 10,
+    FIELD_W - 10,
     27,
     "#4cc9f0"
   );
@@ -3101,7 +3220,7 @@ function drawScene() {
     ctx.font = "bold 22px sans-serif";
     hudText(
       t("time") + " " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"),
-      canvas.width / 2,
+      FIELD_W / 2,
       27,
       urgent ? "#ff4d6d" : "#ffffff"
     );
@@ -3165,9 +3284,9 @@ function drawScene() {
   toasts.slice(0, 2).forEach((ts, i) => {
     const y = toastY + i * 22;
     ctx.globalAlpha = Math.min(1, ts.life);
-    ctx.strokeText(ts.text, canvas.width / 2, y);
+    ctx.strokeText(ts.text, FIELD_W / 2, y);
     ctx.fillStyle = ts.color || "#ffd60a"; // [v1.7.2] i suggerimenti hanno un colore proprio
-    ctx.fillText(ts.text, canvas.width / 2, y);
+    ctx.fillText(ts.text, FIELD_W / 2, y);
   });
   ctx.globalAlpha = 1;
 
@@ -3176,12 +3295,12 @@ function drawScene() {
       "rgba(157, 78, 221, " +
       0.1 * (1 - (slowCur - CONFIG.slowFactor) / (1 - CONFIG.slowFactor)) +
       ")";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, FIELD_W, FIELD_H);
   }
 
   if (flash > 0) {
     ctx.fillStyle = "rgba(247, 37, 133, " + flash * (REDUCED ? 0.2 : 0.45) + ")";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, FIELD_W, FIELD_H);
   }
 
   // scritta FEVER! [audit] a y=300: non si sovrappone più al nome dell'ondata (y=232)
@@ -3189,12 +3308,12 @@ function drawScene() {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     ctx.globalAlpha = Math.min(1, feverFlash / 0.4);
-    ctx.font = "bold 56px sans-serif";
-    ctx.lineWidth = 8;
+    ctx.font = "bold 44px sans-serif"; // [v1.8.0] era 56px
+    ctx.lineWidth = 7;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(t("fever_banner"), canvas.width / 2, FEVER_BANNER_Y);
+    ctx.strokeText(t("fever_banner"), FIELD_W / 2, FEVER_BANNER_Y);
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(t("fever_banner"), canvas.width / 2, FEVER_BANNER_Y);
+    ctx.fillText(t("fever_banner"), FIELD_W / 2, FEVER_BANNER_Y);
     ctx.globalAlpha = 1;
   }
 
@@ -3202,26 +3321,27 @@ function drawScene() {
   if (bannerTimer > 0) {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
-    ctx.font = "bold 40px sans-serif";
+    // [v1.8.0] striscione più in alto e più piccolo (prima 40px a y=170): il centro resta libero
+    ctx.font = "bold 32px sans-serif";
     ctx.lineWidth = 6;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(bannerText, canvas.width / 2, 170);
+    ctx.strokeText(bannerText, FIELD_W / 2, 146);
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(bannerText, canvas.width / 2, 170);
+    ctx.fillText(bannerText, FIELD_W / 2, 146);
     if (wavePending && Math.sin(gameTime * 14) > 0) {
       const zen = mode === "zen";
       const msg = zen ? t("coin_shower") : t("warning_wave");
-      ctx.font = "bold 22px sans-serif";
-      ctx.strokeText(msg, canvas.width / 2, 205);
+      ctx.font = "bold 19px sans-serif";
+      ctx.strokeText(msg, FIELD_W / 2, 176);
       ctx.fillStyle = zen ? "#ffd60a" : "#ff4d6d";
-      ctx.fillText(msg, canvas.width / 2, 205);
+      ctx.fillText(msg, FIELD_W / 2, 176);
     }
     if (wavePending && !(mode === "zen") && wavePlan) {
-      ctx.font = "bold 18px sans-serif";
+      ctx.font = "bold 16px sans-serif";
       ctx.lineWidth = 5;
-      ctx.strokeText(t("pat_" + wavePlan.id), canvas.width / 2, 232);
+      ctx.strokeText(t("pat_" + wavePlan.id), FIELD_W / 2, 199);
       ctx.fillStyle = "#ffffff";
-      ctx.fillText(t("pat_" + wavePlan.id), canvas.width / 2, 232);
+      ctx.fillText(t("pat_" + wavePlan.id), FIELD_W / 2, 199);
     }
   }
 
@@ -3233,37 +3353,83 @@ function drawScene() {
     ctx.font = "bold " + Math.round(80 + 40 * frac) + "px sans-serif";
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(n, canvas.width / 2, canvas.height / 2);
+    ctx.strokeText(n, FIELD_W / 2, FIELD_H / 2);
     ctx.fillStyle = "#fff";
-    ctx.fillText(n, canvas.width / 2, canvas.height / 2);
+    ctx.fillText(n, FIELD_W / 2, FIELD_H / 2);
   } else if (goFlash > 0) {
     ctx.globalAlpha = Math.min(1, goFlash / 0.3);
     ctx.font = "bold 90px sans-serif";
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(t("go"), canvas.width / 2, canvas.height / 2);
+    ctx.strokeText(t("go"), FIELD_W / 2, FIELD_H / 2);
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(t("go"), canvas.width / 2, canvas.height / 2);
+    ctx.fillText(t("go"), FIELD_W / 2, FIELD_H / 2);
     ctx.globalAlpha = 1;
   }
 }
 
+// [v1.8.0] fuori dal campo: lo scenario continua, più scuro (con qualità bassa un colore pieno)
+function drawSurround(inGame) {
+  if (view.ox < 1 && view.oy < 1) return;
+  const d = view.dpr;
+  if (lowFx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#0b0019";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+  const c = Math.max(view.w / FIELD_W, view.h / FIELD_H);
+  ctx.setTransform(
+    d * c,
+    0,
+    0,
+    d * c,
+    (d * (view.w - FIELD_W * c)) / 2,
+    (d * (view.h - FIELD_H * c)) / 2
+  );
+  if (inGame) drawBackground();
+  else drawTheme(0, 1);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "rgba(6, 0, 18, 0.62)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
 function draw() {
+  const inGame =
+    state === "countdown" || state === "playing" || state === "paused" || state === "dying";
+  const d = view.dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (state === "countdown" || state === "playing" || state === "paused" || state === "dying") {
-    drawScene();
+  drawSurround(inGame);
+  ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox, d * view.oy);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, FIELD_W, FIELD_H);
+  ctx.clip();
+  if (inGame) drawScene();
+  else drawTheme(0, 1); // sotto i menu (prima era lo sfondo CSS del canvas)
+  ctx.restore();
+  if (view.ox >= 1 || view.oy >= 1) {
+    // bordo sottile del campo: i limiti del gioco restano chiari
+    ctx.strokeStyle = "rgba(76, 201, 240, 0.35)";
+    ctx.lineWidth = 2 / view.s;
+    ctx.strokeRect(-1 / view.s, -1 / view.s, FIELD_W + 2 / view.s, FIELD_H + 2 / view.s);
   }
 }
 
 // ---- GAME LOOP ----
+// [v1.8.0] passo fisso: la logica avanza sempre di STEP secondi, il disegno a ogni frame
 let last = 0;
+let acc = 0;
 function loop(tm) {
   const raw = tm - last;
   last = tm;
-  const dt = Math.min(raw / 1000, 0.05);
   trackFrame(raw);
-  gameTime += dt;
-  update(dt);
+  acc += Math.min(Math.max(raw, 0) / 1000, 0.25); // massimo 0,25 s di recupero per frame
+  while (acc >= STEP) {
+    gameTime += STEP;
+    update(STEP);
+    acc -= STEP;
+  }
   syncMusic();
   syncScreens();
   draw();

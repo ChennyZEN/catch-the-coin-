@@ -31,6 +31,10 @@ function refreshAccess() {
   $("btn-contrast").textContent = t("opt_contrast") + ": " + onOff(settings.contrast);
   $("btn-vibrate").textContent = t("opt_vibrate") + ": " + onOff(settings.vibrate);
   $("btn-vibrate").classList.toggle("hidden", !HAS_VIBRATE);
+  // [v1.8.0] aiuti visivi e schermo intero automatico (solo dove il browser lo permette)
+  $("btn-aids").textContent = t("opt_aids") + ": " + onOff(settings.aids);
+  $("btn-autofs").textContent = t("opt_autofs") + ": " + onOff(settings.autoFullscreen);
+  $("btn-autofs").classList.toggle("hidden", !(IS_TOUCH && FS_OK));
   const pct = Math.round(settings.sensitivity * 100);
   $("sens-range").value = pct;
   $("sens-label").textContent = t("opt_sens") + ": " + pct + "%";
@@ -317,6 +321,8 @@ Object.assign(I18N.en, {
   opt_colorblind: "COLORBLIND MODE",
   opt_contrast: "HIGH CONTRAST",
   opt_vibrate: "VIBRATION",
+  opt_aids: "VISUAL AIDS", // [v1.8.0]
+  opt_autofs: "AUTO FULL SCREEN",
   opt_sens: "Sensitivity (mouse / touch)",
   opt_note: "These options never change the rules: the Daily stays the same for everyone.",
   data_info: "Move your progress between Itch.io, the website and the Windows app.",
@@ -355,6 +361,8 @@ Object.assign(I18N.it, {
   opt_colorblind: "DALTONICI",
   opt_contrast: "ALTO CONTRASTO",
   opt_vibrate: "VIBRAZIONE",
+  opt_aids: "AIUTI VISIVI", // [v1.8.0]
+  opt_autofs: "SCHERMO INTERO AUTOMATICO",
   opt_sens: "Sensibilità (mouse / touch)",
   opt_note: "Queste opzioni non cambiano le regole: la Giornaliera resta uguale per tutti.",
   data_info: "Porta i tuoi progressi tra Itch.io, il sito e l'app per Windows.",
@@ -389,6 +397,8 @@ onClick("btn-vibrate", () => {
   changeSetting("vibrate", !settings.vibrate);
   vibrate(60); // piccola prova
 });
+onClick("btn-aids", () => changeSetting("aids", !settings.aids)); // [v1.8.0]
+onClick("btn-autofs", () => changeSetting("autoFullscreen", !settings.autoFullscreen));
 $("sens-range").addEventListener("input", (e) => {
   const v = Math.min(150, Math.max(50, Number(e.target.value) || 100));
   changeSetting("sensitivity", Math.round(v / 10) / 10);

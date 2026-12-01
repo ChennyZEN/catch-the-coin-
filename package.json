@@ -1,6 +1,6 @@
 {
   "name": "catch-the-coin",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "description": "Catch the Coin - a one-life arcade game",
   "author": "ChennyZEN",
   "license": "MIT",
@@ -8,6 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node tests/run.js",
+    "balance": "node tools/balance/run.js",
+    "balance:quick": "node tools/balance/run.js --quick",
     "dist": "electron-builder --win portable dir --publish never"
   },
   "build": {

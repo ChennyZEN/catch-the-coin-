@@ -23,17 +23,20 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
-    <link rel="stylesheet" href="style.css?v=1.7.2" />
+    <link rel="stylesheet" href="style.css?v=1.8.0" />
   </head>
   <body>
+    <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
+    <canvas id="game" width="480" height="640"></canvas>
     <div id="game-wrap">
-      <canvas id="game" width="480" height="640"></canvas>
-
       <button id="btn-pause" class="hidden" aria-label="PAUSE">II</button>
+      <button id="btn-fullscreen" class="hidden" aria-label="FULL SCREEN" title="F">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+      </button>
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.7.2</p>
+        <p class="version">v1.8.0</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <p class="stat">
@@ -93,6 +96,7 @@
           <p data-i18n="htp_modes"></p>
           <p data-i18n="htp_skins"></p>
           <p data-i18n="htp_keys"></p>
+          <p data-i18n="htp_full"></p>
         </div>
         <!-- [v1.7.2] Codex e benvenuto -->
         <div class="row-buttons">
@@ -194,6 +198,9 @@
           <input id="sens-range" type="range" min="50" max="150" step="10" value="100" />
         </label>
         <button id="btn-vibrate" class="btn btn-small opt-btn hidden">VIBRATION: ON</button>
+        <!-- [v1.8.0] -->
+        <button id="btn-aids" class="btn btn-small opt-btn">VISUAL AIDS: ON</button>
+        <button id="btn-autofs" class="btn btn-small opt-btn hidden">AUTO FULL SCREEN: ON</button>
         <p class="opt-note" data-i18n="opt_note"></p>
         <button id="btn-access-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
@@ -252,9 +259,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.7.2"></script>
-    <script src="progress.js?v=1.7.2"></script>
-    <script src="options.js?v=1.7.2"></script>
-    <script src="welcome.js?v=1.7.2"></script>
+    <script src="game.js?v=1.8.0"></script>
+    <script src="progress.js?v=1.8.0"></script>
+    <script src="options.js?v=1.8.0"></script>
+    <script src="welcome.js?v=1.8.0"></script>
   </body>
 </html>

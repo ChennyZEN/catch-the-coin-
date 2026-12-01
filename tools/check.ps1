@@ -59,6 +59,13 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
     node tests/run.js --quiet
     if ($LASTEXITCODE -eq 0) { Ok "test automatici superati" } else { Bad "test automatici falliti (avvia: npm test)" }
   }
+  # [v1.8.0] bot di bilanciamento: il report completo va fatto prima di ogni rilascio (npm run balance)
+  if (Test-Path tools/balance/run.js) {
+    node tools/balance/run.js --check
+    if ($LASTEXITCODE -eq 0) { Ok "report di bilanciamento valido, nessun blocco (gli avvisi sono nel report)" }
+    elseif ($LASTEXITCODE -eq 1) { Bad "il bot di bilanciamento ha trovato un BLOCCO (vedi balance-reports/v$v.md)" }
+    else { Bad "report di bilanciamento mancante o vecchio (avvia: npm run balance)" }
+  }
 } else { Warn "Node.js non installato: salto il controllo di sintassi e i test" }
 
 Write-Host "=== Git ===" -ForegroundColor Cyan

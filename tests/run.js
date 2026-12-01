@@ -341,15 +341,16 @@ function check(name, cond, evidence) {
   );
 }
 
-/* F05: la scritta FEVER! (56px) non tocca il nome dell'ondata (18px a y=232) */
+/* F05: la scritta FEVER! non tocca il nome dell'ondata.
+   [v1.8.0] scritte più in alto e più piccole: FEVER! 44px, nome ondata 16px a y=199 */
 {
   const h = loadGame();
   const y = vm.runInContext("FEVER_BANNER_Y", h.ctx);
-  const feverTop = y - 56; // linea di base alfabetica: il testo sale di circa una dimensione del font
+  const feverTop = y - 44; // linea di base alfabetica: il testo sale di circa una dimensione del font
   check(
     "Banner: FEVER! sotto il nome dell'ondata, senza sovrapposizione",
-    feverTop > 232 + 4,
-    `FEVER! occupa circa ${feverTop}-${y}, nome ondata fino a y=236`
+    feverTop > 199 + 4,
+    `FEVER! occupa circa ${feverTop}-${y}, nome ondata fino a y=203`
   );
 }
 
@@ -623,8 +624,8 @@ const V171_SAVE = {
 /* La Giornaliera resta identica con tutte le opzioni grafiche accese */
 {
   const off = dailyRun(null);
-  const on = dailyRun({ colorblind: true, contrast: true, shake: "off", quality: "low" });
-  check("Daily identica con daltonici, alto contrasto, scuotimento spento, qualità bassa", off === on, `spente=${off} accese=${on}`);
+  const on = dailyRun({ colorblind: true, contrast: true, shake: "off", quality: "low", aids: false });
+  check("Daily identica con daltonici, alto contrasto, scuotimento spento, qualità bassa, aiuti visivi spenti", off === on, `spente=${off} accese=${on}`);
 }
 function dailyRun(opts) {
   const pre = { ctcSettings: JSON.stringify(Object.assign({ welcomeDone: true }, opts || {})) };
@@ -642,6 +643,129 @@ function dailyRun(opts) {
   vm.runInContext("Math = globalThis.Math", h.ctx);
   const res = runGame(h, 300, "daily");
   return JSON.stringify([res.finalState, res.seconds.toFixed(2), res.score, res.coins, res.maxStageSeen]);
+}
+
+/* [v1.8.0] Passo fisso: la stessa Daily dà la stessa partita a 30, 60 e 144 Hz.
+   Input deterministico in tempo di gioco (non di schermo); confronto alla fine del passo che supera i 45 s. */
+{
+  const runs = [30, 60, 144].map((hz) => fixedStepRun(hz));
+  check(
+    "Passo fisso: stessa Daily identica a 30, 60 e 144 Hz",
+    runs[0] === runs[1] && runs[1] === runs[2],
+    runs.map((r, i) => `${[30, 60, 144][i]} Hz=${r}`).join("  ")
+  );
+}
+function fixedStepRun(hz) {
+  const h = loadGame();
+  let s = 777;
+  const seededMath = Object.create(Math);
+  seededMath.random = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  h.ctx.Math = seededMath;
+  vm.runInContext("Math = globalThis.Math", h.ctx);
+  vm.runInContext(`{
+    const _u = update;
+    globalThis.__snap = null; globalThis.__spawned = 0; globalThis.__seen = new WeakSet();
+    update = function (dt) {
+      // schiva in modo semplice e deterministico: va verso la corsia più lontana dai pipistrelli vicini
+      if (state === "playing") {
+        let best = 0, bestD = -1;
+        for (let k = 0; k < 8; k++) {
+          const cx = 30 + k * 60;
+          let d = 1e9;
+          for (const it of items) if (it.bad && it.y > player.y - 260 && it.y < player.y + 40) d = Math.min(d, Math.abs(it.x + it.size / 2 - cx));
+          d -= Math.abs(cx - (player.x + player.w / 2)) * 0.15;
+          if (d > bestD) { bestD = d; best = cx; }
+        }
+        targetX = best - player.w / 2;
+      }
+      _u(dt);
+      for (const it of items) if (!__seen.has(it)) { __seen.add(it); __spawned++; }
+      if (!__snap && runTime >= 45) __snap = [runTime.toFixed(4), score, run.coins, stage, __spawned, player.x.toFixed(3)].join("/");
+      if (!__snap && state === "dying") __snap = "morte/" + runTime.toFixed(4) + "/" + score;
+    };
+  }`, h.ctx);
+  h.selectMode("daily");
+  h.startGame();
+  const loop = h.rafQueue[0];
+  let tm = 0;
+  while (!vm.runInContext("__snap", h.ctx) && tm < 120000) { tm += 1000 / hz; loop(tm); }
+  return vm.runInContext("__snap", h.ctx);
+}
+
+/* [v1.8.0] Puntatore: lo schermo intero (campo centrato e scalato) porta al punto giusto del campo */
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const out = [];
+    for (const [w, hh] of [[1920, 1080], [390, 844], [480, 640]]) {
+      window.innerWidth = w; window.innerHeight = hh;
+      resizeCanvas();
+      canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: hh });
+      for (const fx of [0, 120, 480]) {
+        setTargetFromPointer({ clientX: view.ox + fx * view.s, clientY: hh / 2 });
+        out.push(Math.abs(targetX + player.w / 2 - fx) < 1e-6);
+      }
+    }
+    window.innerWidth = 480; window.innerHeight = 640; resizeCanvas();
+    return out;
+  })()`, h.ctx);
+  check("Schermo intero: il puntatore corrisponde al campo a 1920x1080, 390x844, 480x640", r.every(Boolean), JSON.stringify(r));
+}
+
+/* [v1.8.0] Avviso del pipistrello veloce: avviso + discesa durano almeno fastWarnTotal, mai meno di fastWarning */
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const out = [];
+    for (const c of [0, 60, 150, 300, 500]) {
+      coinsCaught = c; // la caduta cresce con le monete prese
+      const it = makeItem(100, "fast");
+      const travel = (FIELD_H - 20) / (currentFall() * CONFIG.fastMul);
+      out.push({ c, delay: +it.delay.toFixed(3), total: +(it.delay + travel).toFixed(3) });
+    }
+    coinsCaught = 0;
+    return out;
+  })()`, h.ctx);
+  const C = h.CONFIG;
+  check(
+    "Pipistrello veloce: avviso >= fastWarning e avviso + discesa >= fastWarnTotal a ogni velocità di caduta",
+    r.every((x) => x.delay >= C.fastWarning - 1e-9 && x.total >= C.fastWarnTotal - 1e-6) && r[r.length - 1].delay > C.fastWarning,
+    r.map((x) => `${x.c} monete: avviso ${x.delay} s, totale ${x.total} s`).join("; ") +
+      (r[r.length - 1].delay > C.fastWarning ? "" : "  (ATTENZIONE: l'avviso non si allunga mai)")
+  );
+}
+
+/* [v1.8.0] Impostazioni nuove: valori validi caricati, valori sbagliati ignorati, testi EN e IT presenti */
+{
+  const good = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true, aids: false, autoFullscreen: true }) });
+  const bad = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true, aids: "no", autoFullscreen: 3 }) });
+  const g = vm.runInContext("({ aids: settings.aids, fs: settings.autoFullscreen })", good.ctx);
+  const b = vm.runInContext("({ aids: settings.aids, fs: settings.autoFullscreen, touch: IS_TOUCH })", bad.ctx);
+  const txt = vm.runInContext(`["en", "it"].map((l) => { lang = l; return [t("opt_aids"), t("opt_autofs")].join(" | "); })`, good.ctx);
+  check(
+    "Impostazioni v1.8.0: aiuti visivi e schermo intero automatico salvati e validati, testi EN e IT",
+    g.aids === false && g.fs === true && b.aids === true && b.fs === b.touch &&
+      txt[0] === "VISUAL AIDS | AUTO FULL SCREEN" && txt[1] === "AIUTI VISIVI | SCHERMO INTERO AUTOMATICO",
+    `salvate=${JSON.stringify(g)} non valide=${JSON.stringify(b)} testi=${JSON.stringify(txt)}`
+  );
+}
+
+/* [v1.8.0] Hitbox dei pipistrelli: più piccola solo nei primi batHitboxEarlyStages stage */
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => { const out = []; for (const st of [0, 4, 5, 20]) { stage = st; out.push(batHitboxNow()); } stage = 0; return out; })()`, h.ctx);
+  const C = h.CONFIG;
+  check(
+    "Hitbox pipistrelli: ridotta negli stage 1-5, normale dopo",
+    r[0] === C.batHitboxEarly && r[1] === C.batHitboxEarly && r[2] === C.batHitbox && r[3] === C.batHitbox,
+    `stage 1/5/6/21 = ${r.join(" / ")}`
+  );
 }
 
 console.log(failures === 0 ? `\n== TUTTI I ${total} TEST SUPERATI ==` : `\n== ${failures} TEST FALLITI su ${total} ==`);

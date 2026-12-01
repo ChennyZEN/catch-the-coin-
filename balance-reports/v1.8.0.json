@@ -1,0 +1,315 @@
+{
+ "version": "1.8.0",
+ "quick": false,
+ "botVersion": 1,
+ "gameHash": "3aea81e9ecbf97ab",
+ "date": "2026-12-01",
+ "games": 883,
+ "seconds": 611,
+ "fps": {
+  "same": true,
+  "text": "30 Hz = 190 punti, 40 monete, 79 oggetti (impronta 92c188be); 60 Hz = 190 punti, 40 monete, 79 oggetti (impronta 92c188be); 144 Hz = 190 punti, 40 monete, 79 oggetti (impronta 92c188be)"
+ },
+ "metrics": {
+  "classic": {
+   "principiante": {
+    "games": 400,
+    "capped": 0,
+    "secMedian": 57.25,
+    "secP25": 30.85,
+    "secP75": 87.25,
+    "under30": 23.5,
+    "stageMedian": 3,
+    "reach": {
+     "2": 82,
+     "3": 58,
+     "5": 31.3,
+     "10": 1,
+     "15": 0
+    },
+    "scoreMedian": 235,
+    "feversPerGame": 2.02,
+    "shieldsPerGame": 0.84,
+    "causes": {
+     "bat_bat": 40.8,
+     "wave_wall": 12.5,
+     "wave_stairs": 16,
+     "bat_zig": 5.5,
+     "bat_fast": 5.8,
+     "wave_snake": 4,
+     "wave_pincer": 3.8,
+     "wave_checker": 2,
+     "wave_arrow": 9.8
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 39,
+      "seen": 281,
+      "rate": 13.9
+     },
+     "checker": {
+      "deaths": 8,
+      "seen": 18,
+      "rate": 44.4
+     },
+     "pincer": {
+      "deaths": 15,
+      "seen": 78,
+      "rate": 19.2
+     },
+     "snake": {
+      "deaths": 16,
+      "seen": 65,
+      "rate": 24.6
+     },
+     "stairs": {
+      "deaths": 64,
+      "seen": 277,
+      "rate": 23.1
+     },
+     "wall": {
+      "deaths": 50,
+      "seen": 253,
+      "rate": 19.8
+     }
+    },
+    "hazard": {
+     "normal": 0.449,
+     "wave": 4.24,
+     "gust": 0.957,
+     "night": 1.47,
+     "fever": 1.194
+    },
+    "deaths": 400,
+    "unescapable": 0
+   },
+   "medio": {
+    "games": 200,
+    "capped": 0,
+    "secMedian": 97.62,
+    "secP25": 54.08,
+    "secP75": 145.39,
+    "under30": 4,
+    "stageMedian": 6,
+    "reach": {
+     "2": 98.5,
+     "3": 85,
+     "5": 62,
+     "10": 18,
+     "15": 2.5
+    },
+    "scoreMedian": 603,
+    "feversPerGame": 3.97,
+    "shieldsPerGame": 1.45,
+    "causes": {
+     "wave_checker": 10.5,
+     "wave_stairs": 23.5,
+     "wave_arrow": 9,
+     "bat_fast": 8,
+     "bat_bat": 23,
+     "wave_wall": 10,
+     "wave_pincer": 4.5,
+     "wave_snake": 10.5,
+     "bat_zig": 1
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 18,
+      "seen": 238,
+      "rate": 7.6
+     },
+     "checker": {
+      "deaths": 21,
+      "seen": 66,
+      "rate": 31.8
+     },
+     "pincer": {
+      "deaths": 9,
+      "seen": 121,
+      "rate": 7.4
+     },
+     "snake": {
+      "deaths": 21,
+      "seen": 116,
+      "rate": 18.1
+     },
+     "stairs": {
+      "deaths": 47,
+      "seen": 245,
+      "rate": 19.2
+     },
+     "wall": {
+      "deaths": 20,
+      "seen": 252,
+      "rate": 7.9
+     }
+    },
+    "hazard": {
+     "normal": 0.141,
+     "wave": 2.882,
+     "gust": 0.807,
+     "night": 0.777,
+     "fever": 0.608
+    },
+    "deaths": 200,
+    "unescapable": 0
+   },
+   "esperto": {
+    "games": 60,
+    "capped": 12,
+    "secMedian": 674.06,
+    "secP25": 385.13,
+    "secP75": 863.06,
+    "under30": 0,
+    "stageMedian": 27,
+    "reach": {
+     "2": 100,
+     "3": 100,
+     "5": 96.7,
+     "10": 88.3,
+     "15": 80
+    },
+    "scoreMedian": 2055,
+    "feversPerGame": 11.7,
+    "shieldsPerGame": 2.6,
+    "causes": {
+     "bat_zig": 10.4,
+     "wave_stairs": 14.6,
+     "bat_bat": 10.4,
+     "wave_wall": 8.3,
+     "bat_fast": 35.4,
+     "wave_pincer": 2.1,
+     "wave_checker": 10.4,
+     "wave_snake": 4.2,
+     "wave_arrow": 4.2
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 2,
+      "seen": 237,
+      "rate": 0.8
+     },
+     "checker": {
+      "deaths": 5,
+      "seen": 172,
+      "rate": 2.9
+     },
+     "pincer": {
+      "deaths": 1,
+      "seen": 234,
+      "rate": 0.4
+     },
+     "snake": {
+      "deaths": 2,
+      "seen": 222,
+      "rate": 0.9
+     },
+     "stairs": {
+      "deaths": 7,
+      "seen": 258,
+      "rate": 2.7
+     },
+     "wall": {
+      "deaths": 4,
+      "seen": 258,
+      "rate": 1.6
+     }
+    },
+    "hazard": {
+     "normal": 0.058,
+     "wave": 0.375,
+     "gust": 0.124,
+     "night": 0.062,
+     "fever": 0.072
+    },
+    "deaths": 48,
+    "unescapable": 0
+   },
+   "ottimo": {
+    "games": 20,
+    "capped": 13,
+    "secMedian": 900,
+    "secP25": 848.06,
+    "secP75": 900.01,
+    "under30": 5,
+    "stageMedian": 32,
+    "reach": {
+     "2": 100,
+     "3": 95,
+     "5": 95,
+     "10": 95,
+     "15": 95
+    },
+    "scoreMedian": 2372,
+    "feversPerGame": 12.5,
+    "shieldsPerGame": 2.05,
+    "causes": {
+     "bat_bat": 14.3,
+     "wave_checker": 42.9,
+     "wave_wall": 14.3,
+     "bat_fast": 28.6
+    },
+    "waveDeath": {
+     "arrow": {
+      "deaths": 0,
+      "seen": 92,
+      "rate": 0
+     },
+     "checker": {
+      "deaths": 3,
+      "seen": 90,
+      "rate": 3.3
+     },
+     "pincer": {
+      "deaths": 0,
+      "seen": 80,
+      "rate": 0
+     },
+     "snake": {
+      "deaths": 0,
+      "seen": 107,
+      "rate": 0
+     },
+     "stairs": {
+      "deaths": 0,
+      "seen": 105,
+      "rate": 0
+     },
+     "wall": {
+      "deaths": 1,
+      "seen": 100,
+      "rate": 1
+     }
+    },
+    "hazard": {
+     "normal": 0.014,
+     "wave": 0.176,
+     "gust": 0.091,
+     "night": 0.022,
+     "fever": 0.033
+    },
+    "deaths": 7,
+    "unescapable": 0
+   }
+  },
+  "other": [
+   {
+    "mode": "time",
+    "games": 100,
+    "scoreMedian": 292,
+    "coinsMedian": 52
+   },
+   {
+    "mode": "zen",
+    "games": 100,
+    "scoreMedian": 1354,
+    "coinsMedian": 155
+   }
+  ]
+ },
+ "block": [],
+ "warn": [
+  "medio: durata mediana 136.57 s → 97.62 s (-29% rispetto alla v1.7.2)."
+ ],
+ "tips": []
+}
