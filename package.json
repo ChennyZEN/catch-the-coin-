@@ -44,7 +44,10 @@
     "electron-builder": "^26.18.0"
   },
   "overrides": {
-    "minimatch@^10.2.5": "^11.0.9",
-    "minimatch@^9.0.3": "^11.0.9"
+    "minimatch@^10.2.5": "^11.0.12",
+    "minimatch@^9.0.3": "^11.0.12",
+    "tar": "^8.0.2",
+    "node-gyp": "^13.2.0",
+    "cross-spawn": "^7.1.2"
   }
 }
