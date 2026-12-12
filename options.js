@@ -261,22 +261,77 @@ function importClick(text) {
     setDataMsg("");
   }, 6000);
 }
-function applyImport(res) {
-  try {
-    const cur = localStorage.getItem("ctcStats");
-    if (cur) localStorage.setItem("ctcStatsBackup_import", cur); // copia di sicurezza
-    localStorage.setItem("ctcStats", JSON.stringify(res.stats));
-    localStorage.setItem("ctcSettings", JSON.stringify(Object.assign({}, settings, res.settings)));
-    localStorage.removeItem("highScore"); // il record arriva da best.classic importato
-  } catch (e) {
-    disarmImport();
-    setDataMsg("imp_storage");
-    return;
+// Conserva una copia recuperabile prima di un reset o di un'importazione.
+// localStorage non ha transazioni tra chiavi. Ripristina solo le scritture riuscite.
+const BACKUP_KEY = "ctcProgressBackup";
+function replaceProgress(nextStats, nextSettings) {
+  const written = [];
+  function write(key, value) {
+    const old = localStorage.getItem(key);
+    if (old === value) return;
+    localStorage.setItem(key, value);
+    written.push({ key, old, value });
+    if (localStorage.getItem(key) !== value) throw new Error("Save verification failed");
   }
-  // il salvataggio automatico alla chiusura riscriverebbe i dati vecchi: lo si toglie
-  window.removeEventListener("pagehide", saveStats);
+  try {
+    if (reloadingSave) return false;
+    if (!checkSaveRevision() || localStorage.getItem("ctcSettings") !== settingsRevision) {
+      setDataMsg("imp_conflict");
+      return false;
+    }
+    const backup = JSON.stringify(savePayload());
+    const next = JSON.stringify(nextStats);
+    const prefs = nextSettings ? JSON.stringify({ ...settings, ...nextSettings }) : settingsRevision;
+    if (!checkSave(backup).ok) throw new Error("Invalid backup");
+    write(BACKUP_KEY, backup);
+    if (nextSettings) write("ctcSettings", prefs);
+    write("highScore", String(Number(nextStats.best?.classic) || 0));
+    // Evita che il recupero automatico annulli un reset o un’importazione.
+    write("ctcStatsPrevious", next);
+    if (!checkSaveRevision()) throw new Error("Save changed");
+    write("ctcStats", next);
+    statsRevision = next;
+    settingsRevision = prefs;
+    $("btn-restore")?.classList.remove("hidden");
+    return true;
+  } catch (err) {
+    let restored = true;
+    for (const { key, old, value } of written.reverse()) {
+      try {
+        if (localStorage.getItem(key) !== value) {
+          restored = false;
+          continue;
+        }
+        if (old === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, old);
+        if (localStorage.getItem(key) !== old) restored = false;
+      } catch (rollbackError) {
+        restored = false;
+      }
+    }
+    if (!restored) showSaveWarning("storage");
+    setDataMsg(restored ? "imp_storage" : "imp_partial");
+    return false;
+  } finally {
+    disarmImport();
+  }
+}
+function applyImport(res) {
+  if (!replaceProgress(res.stats, res.settings)) return;
+  reloadingSave = true;
   setDataMsg("imp_done");
   setTimeout(() => location.reload(), 600);
+}
+function previewBackup() {
+  disarmImport();
+  try {
+    const text = localStorage.getItem(BACKUP_KEY);
+    if (!text) return setDataMsg("imp_not_save");
+    $("data-area").value = text;
+    importClick(text);
+  } catch (e) {
+    setDataMsg("imp_storage");
+  }
 }
 function readImportFile(file) {
   if (!file) return;
@@ -301,6 +356,11 @@ function optionsRender(which) {
     disarmImport();
     setDataMsg("");
     $("data-area").placeholder = t("data_placeholder");
+    try {
+      $("btn-restore").classList.toggle("hidden", !localStorage.getItem(BACKUP_KEY));
+    } catch (e) {
+      $("btn-restore").classList.add("hidden");
+    }
   }
 }
 
@@ -308,6 +368,9 @@ function optionsRender(which) {
 Object.assign(I18N.en, {
   access: "GRAPHICS & ACCESSIBILITY",
   data: "SAVES",
+  restore: "PREVIEW BACKUP",
+  imp_conflict: "Data changed in another tab. Reload before replacing it.",
+  imp_partial: "Restore incomplete. Check your backup before continuing.",
   on: "ON",
   off: "OFF",
   opt_quality: "QUALITY",
@@ -348,6 +411,9 @@ Object.assign(I18N.en, {
 Object.assign(I18N.it, {
   access: "GRAFICA E ACCESSIBILITÀ",
   data: "SALVATAGGI",
+  restore: "ANTEPRIMA BACKUP",
+  imp_conflict: "Dati modificati in un’altra scheda. Ricarica prima di sostituirli.",
+  imp_partial: "Ripristino incompleto. Controlla il backup prima di continuare.",
   on: "SÌ",
   off: "NO",
   opt_quality: "QUALITÀ",
@@ -403,7 +469,11 @@ $("sens-range").addEventListener("input", (e) => {
   const v = Math.min(150, Math.max(50, Number(e.target.value) || 100));
   changeSetting("sensitivity", Math.round(v / 10) / 10);
 });
-$("sens-range").addEventListener("change", (e) => e.target.blur());
+onClick("btn-restore", previewBackup);
+$("data-area").addEventListener("input", () => {
+  disarmImport();
+  setDataMsg("");
+});
 onClick("btn-export", exportProgress);
 onClick("btn-import", () => importClick($("data-area").value));
 onClick("btn-import-file", () => $("import-file").click());

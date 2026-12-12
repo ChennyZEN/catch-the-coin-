@@ -626,8 +626,10 @@ const settings = {
   autoFullscreen: IS_TOUCH, // [v1.8.0] schermo intero al primo START (solo touch)
   aids: true // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
 };
+let settingsRevision = null;
 try {
-  const saved = JSON.parse(localStorage.getItem("ctcSettings"));
+  settingsRevision = localStorage.getItem("ctcSettings");
+  const saved = JSON.parse(settingsRevision);
   if (saved) {
     if (typeof saved.music === "number") settings.music = Math.min(1, Math.max(0, saved.music));
     if (typeof saved.sfx === "number") settings.sfx = Math.min(1, Math.max(0, saved.sfx));
@@ -656,8 +658,16 @@ mode = selectedMode;
 let lang = settings.lang;
 function saveSettings() {
   try {
-    localStorage.setItem("ctcSettings", JSON.stringify(settings));
-  } catch (e) {}
+    if (reloadingSave || localStorage.getItem("ctcSettings") !== settingsRevision) {
+      showSaveWarning("conflict");
+      return;
+    }
+    const next = JSON.stringify(settings);
+    localStorage.setItem("ctcSettings", next);
+    settingsRevision = next;
+  } catch (e) {
+    showSaveWarning("storage");
+  }
 }
 function t(key) {
   return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
@@ -692,16 +702,51 @@ function defaultStats() {
   };
 }
 let stats = defaultStats();
+// La revisione è il testo esatto letto o scritto da questa scheda, anche per i vecchi salvataggi.
+let statsRevision = null;
+let reloadingSave = false;
+let saveWarningTimer;
+function showSaveWarning(kind) {
+  const box = $("save-warning");
+  if (!box || reloadingSave) return;
+  const conflict = kind === "conflict";
+  box.textContent = lang === "it"
+    ? (conflict ? "Dati cambiati in un’altra scheda. Esporta i progressi locali e ricarica." :
+      "Salvataggio non riuscito. Esporta i progressi prima di uscire.")
+    : (conflict ? "Data changed in another tab. Export local progress and reload." :
+      "Save failed. Export your progress before leaving.");
+  box.classList.remove("hidden");
+  clearTimeout(saveWarningTimer);
+  saveWarningTimer = setTimeout(() => box.classList.add("hidden"), 7000);
+}
+function checkSaveRevision() {
+  const current = localStorage.getItem("ctcStats") === statsRevision;
+  if (!current) showSaveWarning("conflict");
+  return current;
+}
+window.addEventListener("storage", (e) => {
+  if (e.key !== "ctcStats" && e.key !== null) return;
+  try {
+    checkSaveRevision();
+  } catch (err) {
+    showSaveWarning("storage");
+  }
+});
 // [v1.7.0] caricamento con versione dello schema, copia di sicurezza e migrazione
 try {
-  const raw = localStorage.getItem("ctcStats");
+  statsRevision = localStorage.getItem("ctcStats");
+  const raw = statsRevision;
   if (raw) {
     let s = null;
     try {
       s = JSON.parse(raw);
+      if (!s || typeof s !== "object" || Array.isArray(s)) throw new Error("Invalid save");
     } catch (e) {
+      s = null;
       try {
         localStorage.setItem("ctcStatsCorrupt", raw);
+        s = JSON.parse(localStorage.getItem("ctcStatsPrevious"));
+        if (!s || typeof s !== "object" || Array.isArray(s)) s = null;
       } catch (e2) {}
     }
     if (s && typeof s === "object") {
@@ -742,9 +787,27 @@ function saveStats() {
   const days = Object.keys(stats.daily).sort();
   while (days.length > 60) delete stats.daily[days.shift()];
   try {
-    localStorage.setItem("ctcStats", JSON.stringify(stats));
+    if (reloadingSave || !checkSaveRevision()) return false;
+    const next = JSON.stringify(stats);
+    if (next !== statsRevision) {
+      // La copia precedente è facoltativa se lo spazio è limitato.
+      if (statsRevision) {
+        try {
+          const previous = JSON.parse(statsRevision);
+          if (previous && typeof previous === "object" && !Array.isArray(previous))
+            localStorage.setItem("ctcStatsPrevious", statsRevision);
+        } catch (err) {}
+      }
+      if (!checkSaveRevision()) return false;
+      localStorage.setItem("ctcStats", next);
+      statsRevision = next;
+    }
     localStorage.setItem("highScore", stats.best.classic);
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    showSaveWarning("storage");
+    return false;
+  }
 }
 window.addEventListener("pagehide", saveStats);
 
@@ -1105,7 +1168,6 @@ volMusic.forEach((s) => {
     applyVolumes();
     saveSettings();
   });
-  s.addEventListener("change", () => s.blur());
 });
 volSfx.forEach((s) => {
   s.addEventListener("input", () => {
@@ -1116,7 +1178,6 @@ volSfx.forEach((s) => {
   s.addEventListener("change", () => {
     unlockAudio();
     SFX.click();
-    s.blur();
   });
 });
 applyVolumes();
@@ -1552,9 +1613,19 @@ function toggleSound() {
   saveSettings();
   refreshSoundButton();
 }
+function clearMovement() {
+  for (const key of Object.keys(keys)) delete keys[key];
+  targetX = null;
+  player.vx = 0;
+}
 function togglePause() {
-  if (state === "playing") state = "paused";
-  else if (state === "paused") state = "playing";
+  clearMovement();
+  if (state === "playing" || state === "countdown") state = "paused";
+  else if (state === "paused") state = countdown > 0 ? "countdown" : "playing";
+}
+function pauseOnFocusLoss() {
+  if (state === "playing" || state === "countdown") togglePause();
+  else clearMovement();
 }
 // [v1.8.0] schermo intero: browser su PC e Android, exe. iPhone non lo permette alle pagine
 // (lì il pulsante non compare); dentro un iframe solo se la pagina lo consente (Itch.io).
@@ -1934,11 +2005,9 @@ function disarmReset() {
   el.resetBtn.textContent = t("reset");
 }
 function resetData() {
-  stats = defaultStats();
-  try {
-    localStorage.removeItem("highScore");
-  } catch (e) {}
-  saveStats();
+  const fresh = defaultStats();
+  if (typeof replaceProgress !== "function" || !replaceProgress(fresh)) return;
+  stats = fresh;
   refreshModeUI();
 }
 
@@ -2221,8 +2290,16 @@ let swUpdateReady = false; // [audit] nuova versione pronta (vedi reloadIfUpdate
 const IS_LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if ("serviceWorker" in navigator) {
   if (location.search.includes("nopwa")) {
-    navigator.serviceWorker.getRegistrations().then((list) => list.forEach((r) => r.unregister()));
-    if (window.caches) caches.keys().then((keysList) => keysList.forEach((k) => caches.delete(k)));
+    const scope = new URL("./", location.href).href;
+    navigator.serviceWorker.getRegistrations().then((list) => {
+      for (const r of list) {
+        const worker = r.active || r.waiting || r.installing;
+        if (r.scope === scope && worker?.scriptURL === scope + "sw.js") r.unregister();
+      }
+    });
+    if (window.caches) caches.keys().then((list) => {
+      for (const key of list) if (/^catch-the-coin-\d+\.\d+\.\d+$/.test(key)) caches.delete(key);
+    });
   } else if (
     location.protocol.startsWith("http") &&
     window.self === window.top &&
@@ -2296,8 +2373,9 @@ function setTargetFromPointer(e) {
 window.addEventListener("keydown", (e) => {
   // [v1.7.2] mentre si scrive nel riquadro dei salvataggi i tasti del gioco non valgono (tranne Esc)
   const tag = e.target && e.target.tagName;
-  if ((tag === "TEXTAREA" || (tag === "INPUT" && e.target.type !== "range")) && e.key !== "Escape")
+  if ((tag === "TEXTAREA" || tag === "INPUT" || e.target?.isContentEditable) && e.key !== "Escape")
     return;
+  if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   unlockAudio();
   keys[e.key] = true;
@@ -2308,7 +2386,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (
     (e.key === "p" || e.key === "P" || e.key === "Escape") &&
-    (state === "playing" || state === "paused")
+    (state === "playing" || state === "countdown" || state === "paused")
   ) {
     togglePause();
   }
@@ -2341,8 +2419,9 @@ canvas.addEventListener("pointerdown", (e) => {
   if (state === "playing" || state === "countdown") setTargetFromPointer(e);
 });
 
+window.addEventListener("blur", pauseOnFocusLoss);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && state === "playing") state = "paused";
+  if (document.hidden) pauseOnFocusLoss();
 });
 
 // ---- LOGICA ----

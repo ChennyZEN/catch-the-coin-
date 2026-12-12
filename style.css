@@ -772,3 +772,17 @@ body.hc .codex-card.locked {
   color: #fff;
   opacity: 1;
 }
+
+#save-warning {
+  position: fixed;
+  z-index: 20;
+  top: var(--sat);
+  max-width: min(94vw, 32rem);
+  padding: 0.6rem 1rem;
+  color: #fff;
+  background: #481040;
+  border: 1px solid var(--gold);
+  border-radius: 0.5rem;
+  text-align: center;
+  pointer-events: none;
+}

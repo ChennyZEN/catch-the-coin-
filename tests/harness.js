@@ -162,8 +162,15 @@ function makeContext(preStore) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   sandbox.top = sandbox;
-  sandbox.addEventListener = () => {};
-  sandbox.removeEventListener = () => {};
+  const listeners = new Map();
+  sandbox.addEventListener = (name, fn) => {
+    if (!listeners.has(name)) listeners.set(name, new Set());
+    listeners.get(name).add(fn);
+  };
+  sandbox.removeEventListener = (name, fn) => listeners.get(name)?.delete(fn);
+  sandbox.emit = (name, event = {}) => {
+    for (const fn of listeners.get(name) || []) fn(event);
+  };
   sandbox.globalThis = sandbox;
   sandbox.location = { search: "", hostname: "test.local", protocol: "http:", top: sandbox };
   sandbox.navigator = { language: "en-US" };
