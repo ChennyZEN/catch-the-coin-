@@ -768,5 +768,101 @@ function fixedStepRun(hz) {
   );
 }
 
-console.log(failures === 0 ? `\n== TUTTI I ${total} TEST SUPERATI ==` : `\n== ${failures} TEST FALLITI su ${total} ==`);
-process.exit(failures === 0 ? 0 : 1);
+/* v1.8.1: ogni contesto ha la sua memoria, come due schede della stessa origine. */
+{
+  const fresh = loadGame();
+  const stale = loadGame();
+  stale.ctx.localStorage = fresh.localStorage;
+  fresh.stats.xp = 1234;
+  fresh.stats.best.classic = 456;
+  fresh.saveStats();
+  const before = fresh.localStorage.getItem("ctcStats");
+  stale.ctx.emit("pagehide");
+  vm.runInContext("resetData()", stale.ctx);
+  const applied = vm.runInContext("replaceProgress(defaultStats(), {})", stale.ctx);
+  check("Una scheda obsoleta non può salvare, azzerare o importare sopra dati nuovi",
+    !applied && fresh.localStorage.getItem("ctcStats") === before &&
+    fresh.localStorage.getItem("highScore") === "456", "XP 1234, record 456");
+}
+
+{
+  const h = loadGame();
+  h.stats.xp = 300;
+  h.saveStats();
+  h.stats.xp = 400;
+  h.saveStats();
+  const recovered = loadGame({
+    ctcStats: "{",
+    ctcStatsPrevious: h.localStorage.getItem("ctcStatsPrevious")
+  });
+  check("JSON danneggiato: recuperata la revisione precedente", recovered.stats.xp === 300,
+    "XP " + recovered.stats.xp);
+}
+
+for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStatsPrevious", "ctcStats"]) {
+  const prior = {
+    ctcStats: JSON.stringify({ schema: 4, xp: 300, best: { classic: 45 } }),
+    ctcSettings: JSON.stringify({ lang: "it", welcomeDone: true }),
+    highScore: "45",
+    ctcProgressBackup: "backup precedente"
+  };
+  const h = loadGame(prior);
+  const store = h.localStorage;
+  const set = store.setItem;
+  let failed = false;
+  store.setItem = (key, value) => {
+    if (key === missing) {
+      failed = true;
+      throw new Error("QuotaExceededError");
+    }
+    set(key, value);
+  };
+  const applied = vm.runInContext('replaceProgress(defaultStats(), {lang:"en"})', h.ctx);
+  const intact = store._store.size === Object.keys(prior).length &&
+    Object.keys(prior).every((key) => store.getItem(key) === prior[key]);
+  check("Importazione interrotta su " + missing, failed && !applied && intact, "rollback=" + intact);
+}
+
+{
+  const h = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true, music: 0.3 }) });
+  h.stats.xp = 805;
+  h.stats.best.classic = 201;
+  h.saveStats();
+  vm.runInContext("resetData(); previewBackup()", h.ctx);
+  const ready = vm.runInContext("importPending", h.ctx);
+  check("Reset e anteprima: il backup include statistiche e impostazioni, serve conferma",
+    h.stats.xp === 0 && ready?.stats.xp === 805 && ready.stats.best.classic === 201 &&
+    ready.settings.music === 0.3 && h.localStorage.getItem("highScore") === "0", "XP " + ready?.stats.xp);
+  h.ctx.document.getElementById("data-area")._ev.input();
+  check("Modificare il codice annulla la conferma precedente",
+    vm.runInContext("importPending === null", h.ctx), "anteprima invalidata");
+}
+
+{
+  const h = loadGame();
+  h.state = "menu";
+  let prevented = false;
+  for (const [tagName, key] of [["BUTTON", " "], ["BUTTON", "Enter"], ["INPUT", "ArrowLeft"]]) {
+    h.ctx.emit("keydown", { key, target: { tagName, type: "range" }, preventDefault() { prevented = true; } });
+  }
+  check("Tastiera: precedenza ai controlli attivi", !prevented && h.state === "menu", h.state);
+  h.ctx.emit("keydown", { key: " ", target: { tagName: "BODY" }, preventDefault() {} });
+  const start = h.countdown;
+  h.ctx.emit("keydown", { key: "a" });
+  h.setTargetX(10);
+  h.player.vx = 40;
+  h.ctx.emit("blur");
+  h.update(1 / 60);
+  const paused = h.state === "paused" && h.countdown === start && start > 0;
+  vm.runInContext("togglePause()", h.ctx);
+  check("Perdita focus: conto alla rovescia sospeso, movimento azzerato e ripresa corretta",
+    paused && h.state === "countdown" && vm.runInContext("!keys.a && targetX === null && player.vx === 0", h.ctx),
+    h.state);
+}
+
+require("./sw.js")(check).catch((err) => {
+  check("Service worker", false, err.stack);
+}).then(() => {
+  console.log(failures === 0 ? `\n== TUTTI I ${total} TEST SUPERATI ==` : `\n== ${failures} TEST FALLITI su ${total} ==`);
+  process.exit(failures === 0 ? 0 : 1);
+});

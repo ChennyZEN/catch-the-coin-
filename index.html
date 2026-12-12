@@ -23,11 +23,12 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
-    <link rel="stylesheet" href="style.css?v=1.8.0" />
+    <link rel="stylesheet" href="style.css?v=1.8.1" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
     <canvas id="game" width="480" height="640"></canvas>
+    <div id="save-warning" class="hidden" role="alert"></div>
     <div id="game-wrap">
       <button id="btn-pause" class="hidden" aria-label="PAUSE">II</button>
       <button id="btn-fullscreen" class="hidden" aria-label="FULL SCREEN" title="F">
@@ -36,7 +37,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.8.0</p>
+        <p class="version">v1.8.1</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <p class="stat">
@@ -220,7 +221,10 @@
           </button>
         </div>
         <input id="import-file" class="hidden" type="file" accept=".json,application/json,text/plain" />
-        <p id="data-msg" class="setting-label"></p>
+        <p id="data-msg" class="setting-label" role="status"></p>
+        <button id="btn-restore" class="btn btn-small hidden" data-i18n="restore">
+          PREVIEW BACKUP
+        </button>
         <button id="btn-reset" class="btn btn-small" data-i18n="reset">RESET DATA</button>
         <button id="btn-data-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
@@ -259,9 +263,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.8.0"></script>
-    <script src="progress.js?v=1.8.0"></script>
-    <script src="options.js?v=1.8.0"></script>
-    <script src="welcome.js?v=1.8.0"></script>
+    <script src="game.js?v=1.8.1"></script>
+    <script src="progress.js?v=1.8.1"></script>
+    <script src="options.js?v=1.8.1"></script>
+    <script src="welcome.js?v=1.8.1"></script>
   </body>
 </html>

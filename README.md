@@ -20,6 +20,11 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.8.1
+- Stale-tab save protection, backup preview before restoring progress, and rollback on import errors
+- Keyboard fixes for buttons and sliders, automatic pause on focus loss, and safer offline updates
+- [Recovery instructions and patch notes](release-notes/v1.8.1.md)
+
 ### v1.8.0
 - Full screen on PC and phones: full screen button, F key, automatic on the first START on touch devices, and the Windows app opens in full screen
 - The playing field fills the screen (same 3:4 field for everyone, sharper graphics); the stage scenery continues around it
