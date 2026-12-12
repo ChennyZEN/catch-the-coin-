@@ -537,6 +537,12 @@ const V171_SAVE = {
 /* Codex: le schede si sbloccano giocando; i suggerimenti escono uno alla volta */
 {
   const h = loadGame();
+  // [v1.8.1] partita con caso fisso: con Math.random libero a volte (circa 1 su 30) il robot
+  // non prendeva nessuna moneta in 60 s e il test falliva senza un vero errore
+  vm.runInContext(
+    "Math.random = (() => { let a = 20261212; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();",
+    h.ctx
+  );
   const res = runGame(h, 60, "classic");
   const c = res.stats.codex;
   check(
