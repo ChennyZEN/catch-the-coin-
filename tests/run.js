@@ -846,6 +846,23 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
     h.ctx.emit("keydown", { key, target: { tagName, type: "range" }, preventDefault() { prevented = true; } });
   }
   check("Tastiera: precedenza ai controlli attivi", !prevented && h.state === "menu", h.state);
+  // [v1.8.1] cursore del volume con il focus nella pausa: P riprende, poi le frecce muovono
+  {
+    const g = loadGame();
+    g.ctx.emit("keydown", { key: " ", target: { tagName: "BODY" }, preventDefault() {} });
+    g.state = "playing";
+    let blurred = 0;
+    const slider = { tagName: "INPUT", type: "range", offsetParent: {}, blur() { blurred++; } };
+    g.ctx.emit("keydown", { key: "p", target: slider, preventDefault() {} });
+    const paused = g.state === "paused";
+    g.ctx.emit("keydown", { key: "ArrowLeft", target: slider, preventDefault() {} });
+    const sliderKept = vm.runInContext("!keys.ArrowLeft", g.ctx);
+    g.ctx.emit("keydown", { key: "p", target: slider, preventDefault() {} });
+    g.ctx.emit("keydown", { key: "ArrowLeft", target: slider, preventDefault() {} });
+    check("Tastiera: con il focus sul volume P mette in pausa e riprende, poi le frecce muovono",
+      paused && sliderKept && g.state === "playing" && blurred > 0 &&
+        vm.runInContext("keys.ArrowLeft === true", g.ctx), g.state);
+  }
   h.ctx.emit("keydown", { key: " ", target: { tagName: "BODY" }, preventDefault() {} });
   const start = h.countdown;
   h.ctx.emit("keydown", { key: "a" });
