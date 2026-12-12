@@ -1618,10 +1618,16 @@ function clearMovement() {
   targetX = null;
   player.vx = 0;
 }
+const RANGE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"];
 function togglePause() {
   clearMovement();
   if (state === "playing" || state === "countdown") state = "paused";
-  else if (state === "paused") state = countdown > 0 ? "countdown" : "playing";
+  else if (state === "paused") {
+    state = countdown > 0 ? "countdown" : "playing";
+    // [v1.8.1] alla ripresa il focus lascia i comandi della pausa (es. il volume)
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "BUTTON")) active.blur?.();
+  }
 }
 function pauseOnFocusLoss() {
   if (state === "playing" || state === "countdown") togglePause();
@@ -2372,8 +2378,15 @@ function setTargetFromPointer(e) {
 
 window.addEventListener("keydown", (e) => {
   // [v1.7.2] mentre si scrive nel riquadro dei salvataggi i tasti del gioco non valgono (tranne Esc)
-  const tag = e.target && e.target.tagName;
-  if ((tag === "TEXTAREA" || tag === "INPUT" || e.target?.isContentEditable) && e.key !== "Escape")
+  let tag = e.target && e.target.tagName;
+  // [v1.8.1] un cursore (volume, sensibilità) tiene le sue frecce solo se è visibile e la
+  // partita è ferma; in gioco o su una schermata nascosta i tasti tornano al gioco
+  if (tag === "INPUT" && e.target.type === "range") {
+    if (state === "playing" || state === "countdown" || e.target.offsetParent === null) {
+      e.target.blur?.();
+      tag = "BODY";
+    } else if (RANGE_KEYS.includes(e.key)) return;
+  } else if ((tag === "TEXTAREA" || tag === "INPUT" || e.target?.isContentEditable) && e.key !== "Escape")
     return;
   if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();

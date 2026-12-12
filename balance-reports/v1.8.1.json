@@ -2,10 +2,10 @@
  "version": "1.8.1",
  "quick": false,
  "botVersion": 1,
- "gameHash": "0466306c40d7d6c4",
+ "gameHash": "e2ffbb63ee348235",
  "date": "2026-12-12",
  "games": 883,
- "seconds": 410,
+ "seconds": 568,
  "fps": {
   "same": true,
   "text": "30 Hz = 321 punti, 39 monete, 78 oggetti (impronta 59e96179); 60 Hz = 321 punti, 39 monete, 78 oggetti (impronta 59e96179); 144 Hz = 321 punti, 39 monete, 78 oggetti (impronta 59e96179)"
@@ -102,10 +102,10 @@
     "feversPerGame": 3.97,
     "shieldsPerGame": 1.45,
     "causes": {
-     "wave_checker": 10.5,
      "wave_stairs": 23.5,
-     "bat_fast": 8,
+     "wave_checker": 10.5,
      "wave_arrow": 9,
+     "bat_fast": 8,
      "bat_bat": 23,
      "wave_wall": 10,
      "wave_pincer": 4.5,
@@ -245,8 +245,8 @@
     "shieldsPerGame": 2.05,
     "causes": {
      "bat_bat": 14.3,
-     "wave_wall": 14.3,
      "wave_checker": 42.9,
+     "wave_wall": 14.3,
      "bat_fast": 28.6
     },
     "waveDeath": {
