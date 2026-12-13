@@ -153,6 +153,9 @@ const CONFIG = {
   fastWarning: 0.6,
   fastWarnTotal: 1.2, // [v1.8.0] avviso + discesa del pipistrello veloce durano almeno 1,2 s
   waveWarning: 1.6,
+  waveWarningEarly: 1.8, // fino allo stage 5 incluso
+  openingDelay: 0.18, // secondi extra tra gli oggetti, si azzerano alla 40a moneta
+  narrowStairsStage: 7,
   waveColumns: 6, // non modificare: gli schemi delle ondate usano 6 colonne
   musicRateMax: 1.25,
 
@@ -175,7 +178,11 @@ const CONFIG = {
   badStart: 0.28, // probabilità di pipistrello all'inizio
   badRamp: 0.012, // aumento per moneta raccolta
   badMax: 0.5, // massimo fino allo stage 5
-  badLate: 0.6, // dallo stage 6 in poi ([v1.8.0] era 0.55: sfida alta per chi è bravo)
+  badTransition: 0.53, // stage 6
+  badLate: 0.6, // stage 10 e successivi
+  fullPressureStage: 10, // numero mostrato al giocatore
+  checkerRowTime: 0.5, // più tempo per i cambi di corsia
+  checkerFullStage: 14,
   spawnMin: 0.48, // l'intervallo tra oggetti scende fino a qui ([v1.8.0] era 0.55)
   spawnRamp: 0.0035, // di quanto scende per moneta
   fallGainFrom: 60, // dopo questa moneta la caduta accelera più piano
@@ -1291,9 +1298,18 @@ function biomeActive() {
 function progress() {
   return coinsCaught * (mode === "zen" ? CONFIG.zenRamp : 1);
 }
-// [v1.8.0] hitbox dei pipistrelli: un po' più piccola nei primi stage (vedi balance-reports/v1.8.0.md)
+// [v1.8.2] stage parte da zero. Le soglie della curva sono i numeri visibili.
+function fairPlayMode() {
+  return mode === "classic" || mode === "daily";
+}
+function stageRamp(first, last) {
+  return Math.max(0, Math.min(1, (stage + 1 - first) / (last - first)));
+}
 function batHitboxNow() {
-  return stage < CONFIG.batHitboxEarlyStages ? CONFIG.batHitboxEarly : CONFIG.batHitbox;
+  if (!fairPlayMode())
+    return stage < CONFIG.batHitboxEarlyStages ? CONFIG.batHitboxEarly : CONFIG.batHitbox;
+  const t = stageRamp(CONFIG.batHitboxEarlyStages, CONFIG.fullPressureStage);
+  return CONFIG.batHitboxEarly + (CONFIG.batHitbox - CONFIG.batHitboxEarly) * t;
 }
 function currentPlayerSpeed() {
   return Math.min(CONFIG.playerSpeed + progress() * CONFIG.playerSpeedGain, CONFIG.playerSpeedMax);
@@ -1311,13 +1327,17 @@ function currentFall() {
 function currentSpawnInterval() {
   let i = Math.max(CONFIG.spawnMin, CONFIG.spawnInterval - progress() * CONFIG.spawnRamp);
   if (feverActive()) i *= CONFIG.feverSpawnMul;
+  if (fairPlayMode()) i += CONFIG.openingDelay * Math.max(0, 1 - progress() / 40);
   return i;
 }
 // [v1.7.0] partenza morbida: pochi pipistrelli all'inizio, poi la pressione sale
 function effBadChance() {
   if (mode === "zen" || calmTimer > 0) return 0;
   let b = Math.min(CONFIG.badMax, CONFIG.badStart + progress() * CONFIG.badRamp);
-  if (stage >= 5) b = CONFIG.badLate;
+  if (stage >= 5) {
+    const t = fairPlayMode() ? stageRamp(6, CONFIG.fullPressureStage) : 1;
+    b = CONFIG.badTransition + (CONFIG.badLate - CONFIG.badTransition) * t;
+  }
   if (feverActive()) b += CONFIG.feverBadAdd;
   return b;
 }
@@ -1687,7 +1707,8 @@ function corridorRow(s, w) {
   return { bats };
 }
 function buildStairs(tier) {
-  const w = tier >= 2 ? 0 : 1; // corridoio largo 3 celle, poi stretto 1
+  const narrow = tier >= 2 && (!fairPlayMode() || stage + 1 >= CONFIG.narrowStairsStage);
+  const w = narrow ? 0 : 1; // corridoio largo 3 celle, poi stretto 1
   const dir = rnd() < 0.5 ? 1 : -1;
   let s = dir === 1 ? 0 : 5;
   const rows = [];
@@ -1752,7 +1773,7 @@ const PATTERNS = {
   arrow: { from: 1, build: buildArrow },
   snake: { from: 3, build: buildSnake }, // [v1.8.0] dallo stage 4 (prima dal 3)
   pincer: { from: 3, build: buildPincer },
-  checker: { from: 5, build: buildChecker } // [v1.8.0] dallo stage 6 (prima dal 5)
+  checker: { from: 5, fairFrom: 7, build: buildChecker } // stage 6 in Time Attack, 8 in Classic e Daily
 };
 
 // Trova un percorso sicuro: una colonna libera per riga, con salti di al massimo una colonna
@@ -1785,7 +1806,10 @@ function choosePath(rows) {
 }
 function buildWavePlan() {
   const tier = stage >= 4 ? 2 : stage >= 2 ? 1 : 0;
-  let pool = Object.keys(PATTERNS).filter((id) => stage >= PATTERNS[id].from);
+  let pool = Object.keys(PATTERNS).filter((id) => {
+    const pattern = PATTERNS[id];
+    return stage >= (fairPlayMode() ? pattern.fairFrom ?? pattern.from : pattern.from);
+  });
   if (!pool.length) pool = ["wall"];
   let id = pool[Math.floor(rnd() * pool.length)];
   if (FORCE_PATTERN && PATTERNS[FORCE_PATTERN]) id = FORCE_PATTERN;
@@ -1806,6 +1830,12 @@ function buildWavePlan() {
   }
   return { id, rows, path, bonus, tier };
 }
+function waveRowSeconds(plan) {
+  const normal = CONFIG.waveRowTime[plan.tier];
+  if (!fairPlayMode() || plan.id !== "checker" || plan.tier !== 2) return normal;
+  const t = stageRamp(CONFIG.fullPressureStage, CONFIG.checkerFullStage);
+  return CONFIG.checkerRowTime + (normal - CONFIG.checkerRowTime) * t;
+}
 function spawnWave() {
   useRng(200000 + stage);
   const cols = 6;
@@ -1821,7 +1851,7 @@ function spawnWave() {
   const plan = wavePlan;
   if (!plan) return;
   codexSeen("wave_" + plan.id); // [v1.7.2]
-  const rowTime = CONFIG.waveRowTime[plan.tier];
+  const rowTime = waveRowSeconds(plan);
   const rowGap = currentFall() * rowTime;
 
   plan.rows.forEach((row, r) => {
@@ -1861,10 +1891,10 @@ function startStage() {
     wavePlan = buildWavePlan();
     waveGap = wavePlan.path[0];
   }
-  waveTimer = CONFIG.waveWarning;
+  waveTimer = fairPlayMode() && stage < 5 ? CONFIG.waveWarningEarly : CONFIG.waveWarning;
   wavePending = true;
   bannerText = t("stage") + " " + (stage + 1);
-  bannerTimer = CONFIG.waveWarning + 0.4;
+  bannerTimer = waveTimer + 0.4;
   windTimer = Math.max(windTimer, 4);
   SFX.warning();
   applyMusicRate();
@@ -2166,7 +2196,18 @@ function pickBatKind() {
   if (stage >= CONFIG.zigFrom && rnd() < CONFIG.zigChance) return "zig";
   return "bat";
 }
+// Il timer di generazione continua a scorrere: niente raffica alla ripresa.
+// Le monete del percorso e i pipistrelli dell'ondata vengono creati da spawnWave.
+function randomSpawnAllowed() {
+  if (!fairPlayMode()) return true;
+  if (wavePlan?.id === "checker" && stage + 1 < CONFIG.checkerFullStage) {
+    // Nelle prime Scacchiere distingui la scia di monete fino all'ultima fila.
+    return !wavePending && calmTimer <= CONFIG.calmTime;
+  }
+  return !wavePending || stage + 1 >= CONFIG.fullPressureStage;
+}
 function spawnItem() {
+  if (!randomSpawnAllowed()) return;
   useRng(spawnIndex++);
   const rPower = rnd(),
     rBad = rnd(),

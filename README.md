@@ -20,6 +20,11 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.8.2
+- Classic and Daily now have a gentler opening, clearer wave warnings and a gradual transition to full difficulty.
+- Stairs narrows at Stage 7. Checkerboard starts at Stage 8 and reaches full speed at Stage 14.
+- [Fair Play patch notes](release-notes/v1.8.2.md) and [balance report](balance-reports/v1.8.2.md)
+
 ### v1.8.1
 - Stale-tab save protection, backup preview before restoring progress, and rollback on import errors
 - Keyboard fixes for buttons and sliders, automatic pause on focus loss, and safer offline updates

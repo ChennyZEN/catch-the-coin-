@@ -762,16 +762,113 @@ function fixedStepRun(hz) {
   );
 }
 
-/* [v1.8.0] Hitbox dei pipistrelli: più piccola solo nei primi batHitboxEarlyStages stage */
+/* v1.8.2 — i numeri degli stage nelle asserzioni corrispondono a quelli sullo schermo. */
 {
   const h = loadGame();
-  const r = vm.runInContext(`(() => { const out = []; for (const st of [0, 4, 5, 20]) { stage = st; out.push(batHitboxNow()); } stage = 0; return out; })()`, h.ctx);
-  const C = h.CONFIG;
-  check(
-    "Hitbox pipistrelli: ridotta negli stage 1-5, normale dopo",
-    r[0] === C.batHitboxEarly && r[1] === C.batHitboxEarly && r[2] === C.batHitbox && r[3] === C.batHitbox,
-    `stage 1/5/6/21 = ${r.join(" / ")}`
-  );
+  const curves = vm.runInContext(`["classic", "daily", "time", "zen"].map(m => {
+    mode = m;
+    return Array.from({length: 16}, (_, i) => {
+      stage = i;
+      coinsCaught = i * CONFIG.stageSize;
+      startStage();
+      wavePlan = { id: "wall" };
+      const during = randomSpawnAllowed();
+      wavePending = false;
+      return {
+        box: batHitboxNow(), chance: effBadChance(), during,
+        warning: waveTimer, banner: bannerTimer,
+        checker: waveRowSeconds({id: "checker", tier: 2}),
+        wall: waveRowSeconds({id: "wall", tier: 2}),
+        stairs: buildStairs(2).rows[2].bats.length
+      };
+    });
+  })`, h.ctx);
+  const [classic, daily, time, zen] = curves;
+  const close = (a, b) => Math.abs(a - b) < 1e-8;
+  const values = (field) => classic.map(row => +row[field].toFixed(4));
+  check("Hitbox: stabile fino al 5, cinque passi uguali, massima dal 10",
+    classic.every((row, i) => close(row.box, 0.62 + 0.016 * Math.min(5, Math.max(0, i - 4)))),
+    values("box").join("/"));
+  check("Probabilità base: da 53% al 6 a 60% al 10, poi invariata",
+    classic.slice(5).every((row, i) => close(row.chance, 0.53 + 0.0175 * Math.min(4, i))),
+    values("chance").join("/"));
+  check("Daily e Classic usano la stessa curva", JSON.stringify(classic) === JSON.stringify(daily), "16 stage");
+  check("Preavvisi: durata coerente col titolo e niente nuovi pipistrelli casuali fino al 9",
+    classic.every((row, i) => row.warning === (i < 5 ? 1.8 : 1.6) &&
+      close(row.banner, row.warning + 0.4) && row.during === (i >= 9)),
+    values("warning").join("/"));
+  check("Scale: il corridoio si stringe dal 7", classic[5].stairs === 3 && classic[6].stairs === 5,
+    values("stairs").join("/"));
+  check("Scacchiera: solo le sue righe rallentano, ritmo normale dal 14",
+    classic.every((row, i) => close(row.checker, 0.5 - 0.02 * Math.min(4, Math.max(0, i - 9))) &&
+      row.wall === 0.42), values("checker").join("/"));
+  check("Modalità a tempo: Zen senza nemici, Time Attack conserva i parametri precedenti",
+    zen.every(row => row.chance === 0 && row.warning === 1.6) &&
+    time.every((row, i) => row.warning === 1.6 && row.checker === 0.42 &&
+      row.box === (i < 5 ? 0.62 : 0.7) && (i < 5 || row.chance === 0.6)), "16 stage");
+}
+
+{
+  const h = loadGame();
+  const result = vm.runInContext(`(() => {
+    const ids = [];
+    for (mode of ["classic", "daily", "time"]) {
+      for (stage of [4, 5, 6, 7]) {
+        rnd = () => 0.999;
+        ids.push(buildWavePlan().id === "checker");
+      }
+    }
+    return ids;
+  })()`, h.ctx);
+  check("Scacchiera disponibile dall'8 in Classic e Daily, dal 6 in Time Attack",
+    result.join() === [false,false,false,true,false,false,false,true,false,true,true,true].join(),
+    result.join("/"));
+}
+
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const out = [];
+    for (mode of ["classic", "daily", "time", "zen"]) {
+      const row = [];
+      for (coinsCaught of [0, 20, 40, 100]) {
+        const base = Math.max(CONFIG.spawnMin, CONFIG.spawnInterval - progress() * CONFIG.spawnRamp);
+        row.push(Math.round(1000 * (currentSpawnInterval() - base)));
+      }
+      out.push(row);
+    }
+    return out;
+  })()`, h.ctx);
+  check("Intervallo iniziale: svanisce alla moneta 40, assente nelle modalità a tempo",
+    r.join() === [180,90,0,0,180,90,0,0,0,0,0,0,0,0,0,0].join(), JSON.stringify(r));
+}
+
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    mode = "daily";
+    stage = 7;
+    coinsCaught = 160;
+    startStage();
+    spawnItem();
+    const before = items.length;
+    wavePending = false;
+    wavePlan = { ...buildChecker(), bonus: [], tier: 2, id: "checker" };
+    wavePlan.path = choosePath(wavePlan.rows);
+    spawnWave();
+    const bats = items.filter(it => it.bad);
+    const gap = (bats[0].y - bats[3].y) / currentFall();
+    const size = items.length;
+    spawnItem();
+    const extra = items.length - size;
+    calmTimer = CONFIG.calmTime;
+    spawnItem();
+    const resumed = items.length === size + extra + 1 && !items[items.length - 1].bad;
+    return { before, gap, size, extra, resumed };
+  })()`, h.ctx);
+  check("Daily: avviso pulito, 12 pipistrelli e 4 monete, poi ripresa durante la tregua",
+    !r.before && Math.abs(r.gap - 0.5) < 1e-8 && r.size === 16 && r.extra === 0 && r.resumed,
+    JSON.stringify(r));
 }
 
 /* v1.8.1: ogni contesto ha la sua memoria, come due schede della stessa origine. */
