@@ -980,6 +980,108 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
     h.state);
 }
 
+/* [v1.8.3] Feedback e HUD: solo presentazione. Raggruppamento, scadenza dei bonus, priorità degli avvisi,
+   stage visibile, nessun effetto residuo al riavvio e nessun numero casuale consumato dal feedback. */
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    mode = "classic"; resetGame(); state = "playing";
+    const a = collectPopup(100, 500, 1, false);
+    update(0.1);
+    const b = collectPopup(110, 500, 3, true);
+    const grouped = a === b && b.value === 4 && b.hits === 2 && b.text === "+4 (x2)" && b.color === "#fff6a8";
+    for (let i = 0; i < 30; i++) update(1 / 60);
+    const c = collectPopup(120, 500, 1, false);
+    const count = popups.filter(p => p.group === "collect").length;
+    return { grouped, separate: c !== b, count };
+  })()`, h.ctx);
+  check("Raccolte ravvicinate in un solo +N, quelle distanti separate", r.grouped && r.separate,
+    JSON.stringify(r));
+}
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    mode = "classic"; resetGame(); state = "playing"; items = []; spawnTimer = -1e9;
+    let beeps = 0; const _e = SFX.expire; SFX.expire = () => beeps++;
+    activatePowerup("magnet");
+    magnetTimer = 2.5;
+    const before = bonusExpiring("magnet");
+    let flagged = false, over = false;
+    for (let i = 0; i < 200 && state === "playing"; i++) {
+      spawnTimer = -1e9; items = [];
+      update(1 / 60);
+      if (hudIcons().some(ic => ic.kind === "magnet" && ic.expiring)) flagged = true;
+      if (popups.some(p => p.text === t("magnet") + " " + t("power_over"))) over = true;
+    }
+    activatePowerup("magnet"); magnetTimer = 1;
+    update(1 / 60);
+    SFX.expire = _e;
+    return { before, flagged, over, beeps, end: magnetTimer };
+  })()`, h.ctx);
+  check("Bonus in scadenza: icona segnalata, un solo avviso per attivazione, scritta di fine",
+    !r.before && r.flagged && r.over && r.beeps === 2, JSON.stringify(r));
+}
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    mode = "classic"; resetGame(); state = "playing";
+    toasts.push({ text: "ach", life: 1 });
+    wavePending = true; waveTimer = 5;
+    updateEffects(0.5);
+    const waited = toasts.length === 1 && toasts[0].life === 1 && dangerAlert() === "wave";
+    wavePending = false; windState = "warn";
+    const wind = dangerAlert();
+    windState = "idle";
+    updateEffects(0.5);
+    const resumed = toasts[0].life === 0.5;
+    mode = "zen"; resetGame(); state = "playing"; wavePending = true;
+    const zen = dangerAlert();
+    return { waited, wind, resumed, zen };
+  })()`, h.ctx);
+  check("Priorità: con ondata o vento in arrivo i messaggi informativi aspettano (non in Zen)",
+    r.waited && r.wind === "wind" && r.resumed && r.zen === null, JSON.stringify(r));
+}
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const drawn = [];
+    ctx.fillText = (s) => drawn.push(String(s));
+    mode = "classic"; resetGame(); state = "playing"; stage = 6;
+    draw();
+    const classic = drawn.includes(t("stage") + " 7");
+    drawn.length = 0;
+    mode = "time"; resetGame(); state = "playing"; stage = 2;
+    draw();
+    const time = drawn.includes(t("stage") + " 3");
+    items = [{ bad: true, delay: 0, x: 90, y: 480, size: 30 }];
+    const over = popupOverBat({ x: 100, y: 500 });
+    const clear = !popupOverBat({ x: 300, y: 300 });
+    return { classic, time, over, clear };
+  })()`, h.ctx);
+  check("Stage sempre visibile nell'HUD; le scritte sopra un pipistrello diventano trasparenti",
+    r.classic && r.time && r.over && r.clear, JSON.stringify(r));
+}
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    mode = "daily"; resetGame(); state = "playing";
+    let calls = 0; const _r = Math.random; Math.random = () => { calls++; return _r(); };
+    const rndBefore = rnd;
+    for (let i = 0; i < 5; i++) collectPopup(100 + i, 500, 1, i === 2);
+    bonusOver("magnet"); bonusOver("fever");
+    magnetTimer = 1; updateBonusAlerts();
+    hudIcons(); dangerAlert(); popupOverBat({ x: 0, y: 0 });
+    Math.random = _r;
+    const used = calls;
+    toasts.push({ text: "x", life: 2 }); hudWarned.magnet = true;
+    resetGame();
+    return { used, sameRnd: rnd === rndBefore, popups: popups.length, toasts: toasts.length,
+      warned: Object.keys(hudWarned).length };
+  })()`, h.ctx);
+  check("Il feedback non consuma numeri casuali e non lascia effetti dopo il riavvio",
+    r.used === 0 && r.sameRnd && r.popups === 0 && r.toasts === 0 && r.warned === 0, JSON.stringify(r));
+}
+
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {
