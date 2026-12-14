@@ -20,6 +20,12 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.8.3
+- Clearer feedback: coins caught in quick succession add up in a single "+N", and bats are always drawn above effects and text
+- Bonus timers blink and play one soft sound in their last 2 seconds, and a short message shows when a bonus ends
+- Wave and wind warnings come with a danger icon and take priority over achievement and tip messages; the current stage is always shown at the top
+- [Patch notes](release-notes/v1.8.3.md)
+
 ### v1.8.2
 - Classic and Daily now have a gentler opening, clearer wave warnings and a gradual transition to full difficulty.
 - Stairs narrows at Stage 7. Checkerboard starts at Stage 8 and reaches full speed at Stage 14.

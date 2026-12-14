@@ -56,6 +56,12 @@ const REDUCED = !!(
 
 const $ = (id) => document.getElementById(id);
 
+// [v1.8.3] parametri del feedback (solo grafica e suoni: non toccano la curva Fair Play)
+const HUD = {
+  groupWindow: 0.3, // s: raccolte entro questo intervallo si sommano in un solo "+N"
+  expireSec: 2 // s: ultimi secondi di un bonus a tempo, l'icona lampeggia e suona un avviso
+};
+
 // ---- ELEMENTI HTML ----
 const el = {
   menu: $("screen-menu"),
@@ -300,6 +306,7 @@ const I18N = {
     fever: "FEVER",
     fever_banner: "FEVER!",
     wind: "WIND!",
+    power_over: "OVER", // [v1.8.3]
     pat_wall: "WALL",
     pat_stairs: "STAIRS",
     pat_arrow: "ARROWHEAD",
@@ -432,6 +439,7 @@ const I18N = {
     fever: "FRENESIA",
     fever_banner: "FRENESIA!",
     wind: "VENTO!",
+    power_over: "FINITO", // [v1.8.3]
     pat_wall: "MURO",
     pat_stairs: "SCALE",
     pat_arrow: "FRECCIA",
@@ -601,6 +609,8 @@ let hitStop = 0,
   punch = 0;
 let shards = [],
   rings = [];
+// [v1.8.3] feedback e HUD: solo presentazione, nessun effetto su simulazione, punteggio o semi
+let hudWarned = {}; // bonus per cui è già suonato l'avviso di scadenza (uno per attivazione)
 
 // ---- IMPOSTAZIONI E STATISTICHE (salvate nel browser) ----
 function detectLang() {
@@ -1105,6 +1115,7 @@ const SFX = {
     );
   },
   feverEnd: () => beep(330, 0.25, "triangle", 0.08),
+  expire: () => beep(520, 0.09, "triangle", 0.05), // [v1.8.3] bonus in scadenza
   wind: () => noiseBurst(1.1, 0.18, 600),
   shatter: () => {
     noiseBurst(0.35, 0.22, 2500);
@@ -1361,6 +1372,7 @@ function addFever(amount) {
 function startFever() {
   feverTimer = CONFIG.feverTime;
   feverMeter = 1;
+  hudWarned.fever = false; // [v1.8.3]
   feverFlash = 0.7; // [v1.8.0] era 1 s: la scritta copre il campo per meno tempo
   punch = Math.max(punch, 0.6);
   hitStop = Math.max(hitStop, CONFIG.hitStopFever);
@@ -1510,6 +1522,7 @@ function resetGame() {
   punch = 0;
   shards = [];
   rings = [];
+  hudWarned = {}; // [v1.8.3]
 }
 function startGame() {
   mode = selectedMode;
@@ -1691,6 +1704,7 @@ function activatePowerup(kind) {
   if (kind === "shield") shield = true;
   if (kind === "magnet") magnetTimer = CONFIG.magnetTime;
   if (kind === "slow") slowTimer = CONFIG.slowTime;
+  hudWarned[kind] = false; // [v1.8.3] nuova durata: l'avviso di scadenza può suonare di nuovo
   SFX.power();
   codexSeen(kind); // [v1.7.2]
 }
@@ -2070,6 +2084,70 @@ function burst(x, y, color, n, power = 160) {
 function popup(x, y, text, color) {
   popups.push({ x, y, text, color, life: 0.7, max: 0.7 });
 }
+// [v1.8.3] raccolte ravvicinate: un solo "+N" che si somma invece di tante scritte sovrapposte.
+// Usa solo i dati già calcolati dalla raccolta (valore e posizione): nessun numero casuale.
+function collectPopup(x, y, value, gold) {
+  const last = popups.find((p) => p.group === "collect" && p.max - p.life < HUD.groupWindow);
+  if (last) {
+    last.value += value;
+    last.hits++;
+    last.text = "+" + last.value + " (x" + last.hits + ")";
+    if (gold) last.color = "#fff6a8";
+    last.x = x;
+    last.life = last.max; // resta visibile finché arrivano raccolte
+    return last;
+  }
+  const p = {
+    x,
+    y,
+    text: "+" + value,
+    color: gold ? "#fff6a8" : "#ffd60a",
+    life: 0.7,
+    max: 0.7,
+    group: "collect",
+    value,
+    hits: 1
+  };
+  popups.push(p);
+  return p;
+}
+// [v1.8.3] fine di un bonus a tempo: scritta breve sopra il personaggio (colore del bonus)
+function bonusOver(kind) {
+  const color = kind === "fever" ? "#ffb703" : powerColor(kind);
+  popup(player.x + player.w / 2, player.y - 30, t(kind) + " " + t("power_over"), color);
+}
+// [v1.8.3] la scritta (circa 90x20 px attorno a x, y) si sovrappone a un pipistrello in campo?
+function popupOverBat(p) {
+  for (const it of items) {
+    if (!it.bad || it.delay > 0) continue;
+    if (it.x < p.x + 45 && it.x + it.size > p.x - 45 && it.y < p.y + 6 && it.y + it.size > p.y - 18)
+      return true;
+  }
+  return false;
+}
+// [v1.8.3] un bonus a tempo sta per finire (ultimi HUD.expireSec secondi)
+function bonusExpiring(kind) {
+  const left =
+    kind === "magnet" ? magnetTimer : kind === "slow" ? slowTimer : kind === "fever" ? feverTimer : 0;
+  return left > 0 && left <= HUD.expireSec;
+}
+// [v1.8.3] avviso vitale in corso (ondata in arrivo o vento che sta per soffiare):
+// ha la precedenza sui messaggi informativi (obiettivi, skin, suggerimenti)
+function dangerAlert() {
+  if (state !== "playing" && state !== "countdown") return null;
+  if (wavePending && mode !== "zen") return "wave";
+  if (windState === "warn") return "wind";
+  return null;
+}
+// [v1.8.3] avvisi di scadenza e fine dei bonus: un solo suono per attivazione, rispetta il muto
+function updateBonusAlerts() {
+  for (const kind of ["magnet", "slow", "fever"]) {
+    if (bonusExpiring(kind) && !hudWarned[kind]) {
+      hudWarned[kind] = true;
+      SFX.expire();
+    }
+  }
+}
 // [audit] toglie gli elementi esauriti senza creare un nuovo array (stesso ordine di .filter)
 function pruneDead(arr) {
   let n = 0;
@@ -2086,11 +2164,12 @@ function updateEffects(dt) {
   }
   pruneDead(particles);
   for (const tx of popups) {
-    tx.y -= 50 * dt;
+    if (!REDUCED) tx.y -= 50 * dt; // [v1.8.3] con "movimento ridotto" la scritta non sale
     tx.life -= dt;
   }
   pruneDead(popups);
-  for (const ts of toasts) ts.life -= dt;
+  // [v1.8.3] durante un avviso vitale i messaggi informativi aspettano (non scadono e non si vedono)
+  if (!dangerAlert()) for (const ts of toasts) ts.life -= dt;
   pruneDead(toasts);
   for (const r of rings) {
     r.life -= dt;
@@ -2566,8 +2645,12 @@ function update(dt) {
   runTime += dt;
   extHook("welcome", "tick", dt); // [v1.7.2] suggerimenti della prima volta
   invuln = Math.max(0, invuln - dt);
+  const hadMagnet = magnetTimer > 0, // [v1.8.3]
+    hadSlow = slowTimer > 0;
   magnetTimer = Math.max(0, magnetTimer - dt);
   slowTimer = Math.max(0, slowTimer - dt);
+  if (hadMagnet && magnetTimer === 0) bonusOver("magnet");
+  if (hadSlow && slowTimer === 0) bonusOver("slow");
   slowCur +=
     ((slowTimer > 0 ? CONFIG.slowFactor : 1) - slowCur) * (1 - Math.exp(-CONFIG.slowEase * dt));
   calmTimer = Math.max(0, calmTimer - dt);
@@ -2581,12 +2664,14 @@ function update(dt) {
     if (feverTimer <= 0) {
       feverTimer = 0;
       feverMeter = 0;
+      bonusOver("fever"); // [v1.8.3]
       SFX.feverEnd();
       applyMusicRate();
     }
   }
 
   updateWind(dt);
+  updateBonusAlerts(); // [v1.8.3]
 
   if (mode === "time" || mode === "zen") {
     timeLeft -= dt;
@@ -2708,11 +2793,11 @@ function update(dt) {
           hitStop = Math.max(hitStop, CONFIG.hitStopGold);
           vibrate(20); // [v1.7.2]
           burst(cx, cy, "#fff6a8", 18);
-          popup(cx, cy, "+" + value, "#fff6a8");
+          collectPopup(cx, cy, value, true); // [v1.8.3] raccolte ravvicinate raggruppate
         } else {
           SFX.collect(Math.pow(2, Math.min(streak, 12) / 12));
           burst(cx, cy, "#ffd60a", 10);
-          popup(cx, cy, "+" + value, "#ffd60a");
+          collectPopup(cx, cy, value, false); // [v1.8.3]
         }
         addFever(it.kind === "gold" ? CONFIG.feverGold : CONFIG.feverCoin);
         if (Math.floor(coinsCaught / CONFIG.stageSize) > stage) {
@@ -2965,6 +3050,8 @@ function drawWind() {
     ctx.textAlign = "center";
     ctx.fillStyle = "#cfe3ff";
     ctx.fillText(t("wind"), FIELD_W / 2, 120);
+    const ww = ctx.measureText(t("wind")).width; // [v1.8.3] icona di pericolo accanto al testo
+    drawDangerIcon(FIELD_W / 2 - ww / 2 - 18, 114, "#cfe3ff");
   }
   ctx.restore();
 }
@@ -3143,7 +3230,8 @@ function hudIcons() {
       kind: "fever",
       color: "#ffb703",
       frac: feverTimer / CONFIG.feverTime,
-      caption: feverTimer.toFixed(1)
+      caption: feverTimer.toFixed(1),
+      expiring: bonusExpiring("fever") // [v1.8.3]
     });
   const mult = comboMultiplier();
   if (mult > 1)
@@ -3161,17 +3249,34 @@ function hudIcons() {
       kind: "magnet",
       color: powerColor("magnet"),
       frac: magnetTimer / CONFIG.magnetTime,
-      caption: magnetTimer.toFixed(1)
+      caption: magnetTimer.toFixed(1),
+      expiring: bonusExpiring("magnet") // [v1.8.3]
     });
   if (slowTimer > 0)
     list.push({
       kind: "slow",
       color: powerColor("slow"),
       frac: slowTimer / CONFIG.slowTime,
-      caption: slowTimer.toFixed(1)
+      caption: slowTimer.toFixed(1),
+      expiring: bonusExpiring("slow") // [v1.8.3]
     });
   if (!soundOn) list.push({ kind: "muted", color: "rgba(255, 255, 255, 0.7)", frac: 0 });
   return list;
+}
+// [v1.8.3] triangolo di pericolo con punto esclamativo: accompagna sempre il testo degli avvisi vitali
+function drawDangerIcon(cx, cy, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 10);
+  ctx.lineTo(cx + 11, cy + 9);
+  ctx.lineTo(cx - 11, cy + 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#10002b";
+  ctx.fillRect(cx - 1.5, cy - 4, 3, 7);
+  ctx.fillRect(cx - 1.5, cy + 4.5, 3, 3);
+  ctx.restore();
 }
 function drawHudIcons() {
   const r = 13;
@@ -3185,7 +3290,9 @@ function drawHudIcons() {
     ctx.arc(x, y, r + 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = ic.pulse ? 0.6 + 0.4 * Math.sin(gameTime * 6) : 1;
-    hudRing(x, y, r + 2, ic.frac, ic.color);
+    // [v1.8.3] bonus in scadenza: anello bianco che lampeggia (fisso con "movimento ridotto")
+    const blinkOn = ic.expiring && (REDUCED || Math.sin(gameTime * 16) > 0);
+    hudRing(x, y, r + 2, ic.frac, blinkOn ? "#ffffff" : ic.color);
     ctx.globalAlpha = 1;
     if (ic.kind === "shield" || ic.kind === "magnet" || ic.kind === "slow") {
       drawPowerIcon(ctx, ic.kind, x, y, r * 1.05);
@@ -3216,7 +3323,7 @@ function drawHudIcons() {
     }
     if (ic.caption) {
       ctx.font = "bold 11px sans-serif";
-      hudText(ic.caption, x, y + r + 15, ic.color);
+      hudText(ic.caption, x, y + r + 15, ic.expiring ? "#ffffff" : ic.color); // [v1.8.3]
     }
     x += r * 2 + 12;
   }
@@ -3247,17 +3354,38 @@ function drawScene() {
   if (wavePending && mode !== "zen") {
     const colW = FIELD_W / CONFIG.waveColumns;
     const cx = waveGap * colW + colW / 2;
-    const bob = Math.sin(gameTime * 10) * 4;
+    const bob = REDUCED ? 0 : Math.sin(gameTime * 10) * 4; // [v1.8.3] fermo con "movimento ridotto"
+    // [v1.8.3] con le icone dell'HUD la freccia del varco scende sotto di loro: non viene mai coperta
+    const ay = hudIcons().length ? 92 : 60;
     ctx.fillStyle = "rgba(76, 201, 240, 0.12)";
     ctx.fillRect(waveGap * colW, 0, colW, FIELD_H);
     ctx.fillStyle = "rgba(76, 201, 240, 0.85)";
     ctx.beginPath();
-    ctx.moveTo(cx - 14, 60 + bob);
-    ctx.lineTo(cx + 14, 60 + bob);
-    ctx.lineTo(cx, 84 + bob);
+    ctx.moveTo(cx - 14, ay + bob);
+    ctx.lineTo(cx + 14, ay + bob);
+    ctx.lineTo(cx, ay + 24 + bob);
     ctx.closePath();
     ctx.fill();
   }
+
+  // [v1.8.3] scintille e anelli sotto i pipistrelli: il feedback non copre mai una traiettoria
+  // anelli degli sfiori
+  for (const r of rings) {
+    ctx.globalAlpha = Math.max(0, r.life / r.max);
+    ctx.strokeStyle = "#7df9ff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
 
   for (const it of items) drawItem(it);
   if (settings.aids) drawGroundMarks(); // [v1.8.0]
@@ -3290,28 +3418,13 @@ function drawScene() {
 
   if (nightAmt > 0.02) drawNight();
 
-  // anelli degli sfiori
-  for (const r of rings) {
-    ctx.globalAlpha = Math.max(0, r.life / r.max);
-    ctx.strokeStyle = "#7df9ff";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-
-  for (const p of particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.max);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-  }
-  ctx.globalAlpha = 1;
-
+  // [v1.8.3] scritte "+N": restano leggibili sopra la notte, ma diventano trasparenti
+  // quando passano sopra un pipistrello, così la sua traiettoria si vede sempre
   ctx.font = "bold 18px sans-serif";
   ctx.textAlign = "center";
   for (const tx of popups) {
-    ctx.globalAlpha = Math.max(0, tx.life / tx.max);
+    const a = Math.max(0, tx.life / tx.max);
+    ctx.globalAlpha = popupOverBat(tx) ? a * 0.3 : a;
     ctx.fillStyle = tx.color;
     ctx.fillText(tx.text, tx.x, tx.y);
   }
@@ -3345,6 +3458,14 @@ function drawScene() {
     27,
     "#4cc9f0"
   );
+
+  // [v1.8.3] stage sempre visibile: al centro in Classic e Daily, sotto il tempo nelle modalità a tempo
+  {
+    const timed = mode === "time" || mode === "zen";
+    ctx.textAlign = "center";
+    ctx.font = timed ? "bold 12px sans-serif" : "bold 16px sans-serif";
+    hudText(t("stage") + " " + (stage + 1), FIELD_W / 2, timed ? 44 : 26, "#ffffff");
+  }
 
   if (mode === "time" || mode === "zen") {
     const sec = Math.ceil(timeLeft);
@@ -3414,7 +3535,8 @@ function drawScene() {
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#10002b";
   const toastY = hudIcons().length ? 104 : 64; // [v1.7.2] sotto le icone dell'HUD
-  toasts.slice(0, 2).forEach((ts, i) => {
+  // [v1.8.3] priorità: con un avviso vitale in corso i messaggi informativi aspettano il loro turno
+  (dangerAlert() ? [] : toasts.slice(0, 2)).forEach((ts, i) => {
     const y = toastY + i * 22;
     ctx.globalAlpha = Math.min(1, ts.life);
     ctx.strokeText(ts.text, FIELD_W / 2, y);
@@ -3461,13 +3583,18 @@ function drawScene() {
     ctx.strokeText(bannerText, FIELD_W / 2, 146);
     ctx.fillStyle = "#ffd60a";
     ctx.fillText(bannerText, FIELD_W / 2, 146);
-    if (wavePending && Math.sin(gameTime * 14) > 0) {
+    // [v1.8.3] con "movimento ridotto" l'avviso resta fisso invece di lampeggiare
+    if (wavePending && (REDUCED || Math.sin(gameTime * 14) > 0)) {
       const zen = mode === "zen";
       const msg = zen ? t("coin_shower") : t("warning_wave");
       ctx.font = "bold 19px sans-serif";
       ctx.strokeText(msg, FIELD_W / 2, 176);
       ctx.fillStyle = zen ? "#ffd60a" : "#ff4d6d";
       ctx.fillText(msg, FIELD_W / 2, 176);
+      if (!zen) {
+        const mw = ctx.measureText(msg).width; // [v1.8.3] icona + testo
+        drawDangerIcon(FIELD_W / 2 - mw / 2 - 18, 170, "#ff4d6d");
+      }
     }
     if (wavePending && !(mode === "zen") && wavePlan) {
       ctx.font = "bold 16px sans-serif";
