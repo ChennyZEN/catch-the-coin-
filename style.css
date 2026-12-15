@@ -1036,3 +1036,76 @@ body.hc .btn-primary {
   border-color: var(--gold);
   background: #3a0ca3;
 }
+
+/* ---- v1.9.1 ---- */
+/* Titolo del menu fermo (niente più "float"); la moneta continua a girare */
+#screen-menu h1 {
+  animation: none;
+}
+/* Pulsante Allenamento su tutta la riga, sotto gli altri quattro */
+.menu-grid .menu-wide {
+  grid-column: 1 / -1;
+}
+/* Menu principale più pulito e compatto: modalità in colonna, scritte più piccole,
+   stessa larghezza per tutti i blocchi, tutto dentro il campo anche su telefono */
+#screen-menu {
+  gap: calc(var(--u) * 1.6);
+}
+#screen-menu .menu-coin {
+  width: calc(var(--u) * 9);
+}
+#screen-menu h1 {
+  font-size: calc(var(--u) * 6.4);
+}
+#screen-menu .stat {
+  font-size: calc(var(--u) * 3.8);
+}
+#screen-menu .level-btn,
+#screen-menu .modes,
+#screen-menu .menu-grid {
+  width: calc(var(--u) * 64);
+}
+#screen-menu .modes {
+  grid-template-columns: 1fr;
+  gap: calc(var(--u) * 1.2);
+}
+#screen-menu .modes .btn-small {
+  padding: calc(var(--u) * 1.4) 0;
+  font-size: calc(var(--u) * 3.3);
+}
+#screen-menu .mode-desc {
+  min-height: calc(var(--u) * 4.2);
+  font-size: calc(var(--u) * 3.1);
+}
+#screen-menu .btn-primary {
+  width: calc(var(--u) * 64);
+  padding: calc(var(--u) * 2) 0;
+  font-size: calc(var(--u) * 4.2);
+}
+#screen-menu .menu-grid {
+  gap: calc(var(--u) * 1.2);
+}
+#screen-menu .menu-grid .btn-small {
+  padding: calc(var(--u) * 1.4) 0;
+  font-size: calc(var(--u) * 2.9);
+}
+/* Schermata Allenamento */
+.pr-waves .btn-small {
+  font-size: calc(var(--u) * 3.2);
+}
+.pr-stepper {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+}
+.pr-stepper .btn-small {
+  width: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 5);
+  padding: calc(var(--u) * 1) 0;
+}
+.pr-value {
+  min-width: calc(var(--u) * 10);
+  font-size: calc(var(--u) * 7);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}

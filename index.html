@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=1.9.0" />
+    <link rel="stylesheet" href="style.css?v=1.9.1" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -38,7 +38,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.9.0</p>
+        <p class="version">v1.9.1</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <p class="stat">
@@ -68,6 +68,50 @@
           <button id="btn-stats" class="btn btn-small" data-i18n="stats">STATS</button>
           <button id="btn-howto" class="btn btn-small" data-i18n="how_to">HOW TO PLAY</button>
           <button id="btn-settings" class="btn btn-small" data-i18n="settings">SETTINGS</button>
+          <!-- [v1.9.1] Allenamento -->
+          <button id="btn-practice" class="btn btn-small menu-wide" data-i18n="practice">
+            PRACTICE
+          </button>
+        </div>
+      </div>
+
+      <!-- PRACTICE [v1.9.1] -->
+      <div id="screen-practice" class="screen panel hidden">
+        <h2 data-i18n="practice">PRACTICE</h2>
+        <p class="setting-label" data-i18n="pr_wave">Wave</p>
+        <div class="modes pr-waves">
+          <button class="btn btn-small pr-wave" data-pattern="wall" data-i18n="pat_wall">WALL</button>
+          <button class="btn btn-small pr-wave" data-pattern="stairs" data-i18n="pat_stairs">
+            STAIRS
+          </button>
+          <button class="btn btn-small pr-wave" data-pattern="arrow" data-i18n="pat_arrow">
+            ARROWHEAD
+          </button>
+          <button class="btn btn-small pr-wave" data-pattern="snake" data-i18n="pat_snake">
+            SNAKE
+          </button>
+          <button class="btn btn-small pr-wave" data-pattern="pincer" data-i18n="pat_pincer">
+            PINCER
+          </button>
+          <button class="btn btn-small pr-wave" data-pattern="checker" data-i18n="pat_checker">
+            CHECKERBOARD
+          </button>
+        </div>
+        <p class="setting-label" data-i18n="pr_stage">Stage</p>
+        <div class="pr-stepper">
+          <button id="btn-pr-minus" class="btn btn-small" aria-label="-1">−</button>
+          <strong id="pr-stage" class="pr-value">2</strong>
+          <button id="btn-pr-plus" class="btn btn-small" aria-label="+1">+</button>
+        </div>
+        <p class="stat">
+          <span data-i18n="pr_seed">Seed</span>: <strong id="pr-seed">#1</strong>
+        </p>
+        <p class="mode-desc" data-i18n="pr_info"></p>
+        <p id="pr-last" class="setting-label" role="status"></p>
+        <button id="btn-practice-start" class="btn btn-primary" data-i18n="start">START</button>
+        <div class="row-buttons">
+          <button id="btn-pr-seed" class="btn btn-small" data-i18n="pr_new_seed">NEW SEED</button>
+          <button id="btn-practice-back" class="btn btn-small" data-i18n="back">BACK</button>
         </div>
       </div>
 
@@ -93,6 +137,7 @@
           <p data-i18n="htp_combo"></p>
           <p data-i18n="htp_stage"></p>
           <p data-i18n="htp_graze"></p>
+          <p data-i18n="htp_practice"></p>
           <p data-i18n="htp_fever"></p>
           <p data-i18n="htp_biomes"></p>
           <p data-i18n="htp_modes"></p>
@@ -159,6 +204,7 @@
           <p>Graphics: Kenney.nl (CC0)</p>
           <p>Menu music: Crystal Cave (song18) - The Cynic Project / pixelsphere.org (CC0)</p>
           <p>Game music: Enchanted Tiki 86 - cynicmusic.com (CC0)</p>
+          <p>Game music 2: Neon Overdrive - ChennyZEN, made with Google Lyria 4 (AI)</p>
           <p>Font: Exo 2 - The Exo 2 Project Authors (SIL OFL 1.1)</p>
         </div>
         <button id="btn-settings-back" class="btn btn-primary" data-i18n="back">BACK</button>
@@ -265,9 +311,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.9.0"></script>
-    <script src="progress.js?v=1.9.0"></script>
-    <script src="options.js?v=1.9.0"></script>
-    <script src="welcome.js?v=1.9.0"></script>
+    <script src="game.js?v=1.9.1"></script>
+    <script src="progress.js?v=1.9.1"></script>
+    <script src="options.js?v=1.9.1"></script>
+    <script src="welcome.js?v=1.9.1"></script>
   </body>
 </html>

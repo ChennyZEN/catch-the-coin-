@@ -20,6 +20,12 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.9.1
+- Practice: pick any wave and stage from the menu and repeat it with the same seed, with a quick exit; records, XP, missions, achievements, Codex and Daily are not affected
+- Perfect Dodge: a bat that passes within 6 px of your hitbox without touching you gets its own message and sound, in every mode (same points as a near-miss, none in Practice)
+- New gameplay track "Neon Overdrive", alternating with the existing one; cleaner main menu with the modes in one column; the title no longer bounces
+- [Patch notes](release-notes/v1.9.1.md)
+
 ### v1.9.0
 - Neon restyle: one look for menus, pause, settings and game over, with a new font (Exo 2) and shared colours and focus states
 - Neon glow only on accents (score, banners, countdown, field border) and switched off with low quality or high contrast
@@ -135,6 +141,7 @@ Suggestions and bug reports are welcome on the Itch.io page or through GitHub is
 - Graphics: Kenney.nl (CC0)
 - Menu music: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
 - Gameplay music: "Enchanted Tiki 86" - cynicmusic.com (CC0)
+- Gameplay music 2: "Neon Overdrive" - ChennyZEN, made with Google Lyria 4 (AI-generated)
 - Font: "Exo 2" - The Exo 2 Project Authors (SIL Open Font License 1.1)
 
 ## License
