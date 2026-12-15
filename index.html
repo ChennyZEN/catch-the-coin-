@@ -23,7 +23,8 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
-    <link rel="stylesheet" href="style.css?v=1.8.3" />
+    <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=1.9.0" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -37,7 +38,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.8.3</p>
+        <p class="version">v1.9.0</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <p class="stat">
@@ -158,6 +159,7 @@
           <p>Graphics: Kenney.nl (CC0)</p>
           <p>Menu music: Crystal Cave (song18) - The Cynic Project / pixelsphere.org (CC0)</p>
           <p>Game music: Enchanted Tiki 86 - cynicmusic.com (CC0)</p>
+          <p>Font: Exo 2 - The Exo 2 Project Authors (SIL OFL 1.1)</p>
         </div>
         <button id="btn-settings-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
@@ -263,9 +265,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.8.3"></script>
-    <script src="progress.js?v=1.8.3"></script>
-    <script src="options.js?v=1.8.3"></script>
-    <script src="welcome.js?v=1.8.3"></script>
+    <script src="game.js?v=1.9.0"></script>
+    <script src="progress.js?v=1.9.0"></script>
+    <script src="options.js?v=1.9.0"></script>
+    <script src="welcome.js?v=1.9.0"></script>
   </body>
 </html>

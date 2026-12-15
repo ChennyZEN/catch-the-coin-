@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.8.3";
+const VERSION = "1.9.0";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -20,7 +20,8 @@ const ASSETS = [
   "Assets/music_game.mp3",
   "Assets/icon-192.png",
   "Assets/icon-512.png",
-  "Assets/icon-maskable-512.png"
+  "Assets/icon-maskable-512.png",
+  "Assets/exo2.woff2"
 ];
 
 // Installazione: salva tutti i file nella cache della nuova versione

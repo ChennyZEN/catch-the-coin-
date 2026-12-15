@@ -12,4 +12,9 @@ MUSIC - IN-GAME
 "Enchanted Tiki 86"
 cynicmusic.com (CC0 / Public Domain)
 
+FONT
+"Exo 2" - Copyright 2013 The Exo 2 Project Authors
+(https://github.com/googlefonts/Exo-2.0)
+SIL Open Font License 1.1 - full text in Assets/exo2-OFL.txt
+
 Code written with the help of Claude. 
