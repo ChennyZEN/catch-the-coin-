@@ -12,6 +12,9 @@ MUSIC - IN-GAME
 "Enchanted Tiki 86"
 cynicmusic.com (CC0 / Public Domain)
 
+"Neon Overdrive"
+ChennyZEN - created with Google Lyria 4 (AI-generated music)
+
 FONT
 "Exo 2" - Copyright 2013 The Exo 2 Project Authors
 (https://github.com/googlefonts/Exo-2.0)

@@ -3,6 +3,7 @@
   Grafica: Kenney.nl (CC0) - pacchetto Platformer Art Pixel
   Musica menu: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
   Musica di gioco: "Enchanted Tiki 86" - cynicmusic.com (CC0)
+  Musica di gioco 2: "Neon Overdrive" - ChennyZEN, creata con Google Lyria 4 (IA) [v1.9.1]
 */
 
 const canvas = document.getElementById("game");
@@ -123,7 +124,8 @@ const el = {
   welcome: $("screen-welcome"),
   codex: $("screen-codex"),
   access: $("screen-access"),
-  data: $("screen-data")
+  data: $("screen-data"),
+  practice: $("screen-practice") // [v1.9.1] Allenamento
 };
 const modeBtns = document.querySelectorAll(".mode-btn");
 const langBtns = document.querySelectorAll(".lang-btn");
@@ -234,6 +236,13 @@ const CONFIG = {
   grazeChainTime: 2.0, // secondi per concatenare gli sfiori
   grazeFever: 0.1,
   grazeTimeBonus: 0.5, // secondi guadagnati in Time Attack
+
+  // ---- [v1.9.1] Allenamento e Perfect Dodge (solo scritta e suono: nessun effetto sulla partita) ----
+  // Distanza massima (px logici) tra i bordi delle hitbox per un Perfect Dodge. Alla velocità
+  // massima il personaggio fa 1000/240 = 4,2 px per passo: con 6 px la finestra non si salta mai.
+  perfectDodgeDist: 6,
+  practiceGap: 1.0, // secondi di respiro tra una ripetizione dell'ondata e la successiva
+  practiceStageMax: 20, // stage più alto selezionabile
   timeCap: 99,
 
   // ---- [v1.7.0] frenesia ----
@@ -558,6 +567,42 @@ const I18N = {
   }
 };
 
+// [v1.9.1] Allenamento e Perfect Dodge
+Object.assign(I18N.en, {
+  practice: "PRACTICE",
+  pr_wave: "Wave",
+  pr_stage: "Stage",
+  pr_seed: "Seed",
+  pr_new_seed: "NEW SEED",
+  pr_info:
+    "Repeat one wave with the same seed. Records, XP, missions, achievements, Codex and Daily don't change. Esc: pause and exit.",
+  pr_last: "Last session: {c} cleared · {p} Perfect Dodge",
+  pr_none: "No session yet.",
+  pr_clear: "CLEAR!",
+  pr_clears: "Cleared",
+  pr_exit: "EXIT",
+  perfect: "PERFECT DODGE!",
+  htp_practice:
+    "Practice (menu): pick a wave and a stage and repeat it with the same seed. Perfect Dodge: a bat that passes within 6 px of you without touching you (message and sound only, no extra points)."
+});
+Object.assign(I18N.it, {
+  practice: "ALLENAMENTO",
+  pr_wave: "Ondata",
+  pr_stage: "Stage",
+  pr_seed: "Seme",
+  pr_new_seed: "NUOVO SEME",
+  pr_info:
+    "Ripeti un'ondata con lo stesso seme. Record, XP, missioni, obiettivi, Codex e Daily non cambiano. Esc: pausa e uscita.",
+  pr_last: "Ultima sessione: {c} superate · {p} Perfect Dodge",
+  pr_none: "Nessuna sessione.",
+  pr_clear: "SUPERATA!",
+  pr_clears: "Superate",
+  pr_exit: "ESCI",
+  perfect: "PERFECT DODGE!",
+  htp_practice:
+    "Allenamento (menu): scegli un'ondata e uno stage e ripetila con lo stesso seme. Perfect Dodge: un pipistrello che ti passa a 6 px o meno senza toccarti (solo scritta e suono, nessun punto in più)."
+});
+
 // ---- STATO ----
 let state = "menu"; // menu | skins | howto | stats | settings | progress | countdown | playing | paused | dying | gameover
 let mode = "classic";
@@ -643,6 +688,20 @@ let shards = [],
   rings = [];
 // [v1.8.3] feedback e HUD: solo presentazione, nessun effetto su simulazione, punteggio o semi
 let hudWarned = {}; // bonus per cui è già suonato l'avviso di scadenza (uno per attivazione)
+// [v1.9.1] Allenamento: sessione isolata (mode "practice"), non è una delle MODES
+let practiceSeed = 0;
+let perfectRun = 0; // [v1.9.1] Perfect Dodge della partita (solo per il riscontro, non salvato)
+const practice = {
+  pattern: "wall", // ondata scelta (chiave di PATTERNS)
+  stage: 2, // stage scelto (come lo vede il giocatore, da 1)
+  variant: 1, // numero del seme: stesso numero = stessa ondata a ogni ripetizione
+  clears: 0, // ripetizioni superate nella sessione
+  perfect: 0, // Perfect Dodge nella sessione
+  wave: 0, // ripetizioni iniziate
+  live: false, // un'ondata è in corso
+  next: 0, // secondi alla prossima ripetizione
+  last: null // riepilogo dell'ultima sessione
+};
 
 // ---- IMPOSTAZIONI E STATISTICHE (salvate nel browser) ----
 function detectLang() {
@@ -892,6 +951,7 @@ function progressHook(name, arg) {
 }
 // [v1.7.2] una cosa è comparsa per la prima volta? (scheda del Codex, vedi welcome.js)
 function codexSeen(id) {
+  if (mode === "practice") return; // [v1.9.1] l'Allenamento non sblocca schede del Codex
   extHook("welcome", "seen", id);
 }
 // [v1.7.2] vibrazione sui telefoni che la supportano (impostazione "Vibrazione")
@@ -935,10 +995,9 @@ function mulberry32(a) {
   };
 }
 function useRng(salt) {
-  rnd =
-    mode === "daily"
-      ? mulberry32((dailySeed ^ Math.imul(salt + 1, 2654435761)) >>> 0)
-      : Math.random;
+  // [v1.9.1] anche l'Allenamento usa un seme proprio (separato da quello della Daily)
+  const seed = mode === "daily" ? dailySeed : mode === "practice" ? practiceSeed : null;
+  rnd = seed === null ? Math.random : mulberry32((seed ^ Math.imul(salt + 1, 2654435761)) >>> 0);
 }
 
 // ---- SPRITE (cartella Assets/) ----
@@ -1014,6 +1073,7 @@ function selectSkin(id) {
   renderSkins();
 }
 function checkSkinUnlocks() {
+  if (mode === "practice") return; // [v1.9.1]
   for (const s of SKINS) {
     if (s.need > 0 && stats.coins >= s.need && !stats.skinSeen[s.id]) {
       stats.skinSeen[s.id] = true;
@@ -1141,6 +1201,11 @@ const SFX = {
   },
   // [v1.7.0]
   graze: (chain = 1) => beep(1200 + chain * 150, 0.07, "triangle", 0.09),
+  // [v1.9.1] Perfect Dodge (solo Allenamento)
+  perfect: () => {
+    beep(1568, 0.06, "triangle", 0.1);
+    setTimeout(() => beep(2093, 0.12, "triangle", 0.1), 60);
+  },
   fever: () => {
     [523, 659, 784, 1047].forEach((f, i) =>
       setTimeout(() => beep(f, 0.14, "square", 0.09), i * 70)
@@ -1156,20 +1221,43 @@ const SFX = {
 };
 
 // ---- MUSICA DI SOTTOFONDO (file in Assets/) ----
-function makeMusic(src) {
+function makeMusic(src, loop = true) {
   const a = new Audio(src);
-  a.loop = true;
+  a.loop = loop;
   a.volume = CONFIG.musicVolume;
   a.failed = false;
   a.addEventListener("error", () => {
     a.failed = true;
     console.warn("Musica non caricata: " + src);
+    if (GAME_TRACKS.includes(a)) nextGameTrack(a); // [v1.9.1] si passa all'altra traccia
   });
+  if (!loop) a.addEventListener("ended", () => nextGameTrack(a)); // [v1.9.1]
   return a;
+}
+// [v1.9.1] due tracce di gioco in alternanza: prima, seconda, di nuovo prima e così via
+const GAME_TRACKS = [
+  makeMusic("Assets/music_game.mp3", false),
+  makeMusic("Assets/music_game2.mp3", false)
+];
+let gameTrack = 0;
+function nextGameTrack(from) {
+  if (from !== GAME_TRACKS[gameTrack]) return; // evento di una traccia non più attiva
+  const next = (gameTrack + 1) % GAME_TRACKS.length;
+  if (!GAME_TRACKS[next].failed) gameTrack = next; // se l'altra manca, si ripete la stessa
+  GAME_TRACKS[gameTrack].currentTime = 0;
+}
+function restartGameMusic() {
+  for (const m of GAME_TRACKS) {
+    if (!m.paused) m.pause();
+    m.currentTime = 0;
+  }
+  gameTrack = GAME_TRACKS[0].failed && !GAME_TRACKS[1].failed ? 1 : 0;
 }
 const MUSIC = {
   menu: makeMusic("Assets/music_menu.mp3"),
-  game: makeMusic("Assets/music_game.mp3")
+  get game() {
+    return GAME_TRACKS[gameTrack]; // traccia di gioco attuale
+  }
 };
 function syncMusic() {
   let wanted = null;
@@ -1184,12 +1272,13 @@ function syncMusic() {
       state === "welcome" || // [v1.7.2]
       state === "codex" ||
       state === "access" ||
-      state === "data"
+      state === "data" ||
+      state === "practice" // [v1.9.1]
     )
       wanted = MUSIC.menu;
     else if (state === "countdown" || state === "playing") wanted = MUSIC.game;
   }
-  for (const m of [MUSIC.menu, MUSIC.game]) {
+  for (const m of [MUSIC.menu, ...GAME_TRACKS]) {
     if (m === wanted) {
       if (m.paused && !m.failed) m.play().catch(() => {});
     } else if (!m.paused) {
@@ -1199,12 +1288,13 @@ function syncMusic() {
 }
 // [v1.7.0] la velocità della musica dipende dallo stage e dalla frenesia
 function applyMusicRate() {
-  MUSIC.game.playbackRate =
+  const rate =
     Math.min(CONFIG.musicRateMax, 1 + stage * 0.04) + (feverActive() ? CONFIG.feverMusicRate : 0);
+  for (const m of GAME_TRACKS) m.playbackRate = rate; // [v1.9.1] stessa velocità per le due tracce
 }
 function applyVolumes() {
   MUSIC.menu.volume = settings.music;
-  MUSIC.game.volume = settings.music;
+  for (const m of GAME_TRACKS) m.volume = settings.music; // [v1.9.1]
   volMusic.forEach((s) => {
     s.value = Math.round(settings.music * 100);
   });
@@ -1370,7 +1460,7 @@ function progress() {
 }
 // [v1.8.2] stage parte da zero. Le soglie della curva sono i numeri visibili.
 function fairPlayMode() {
-  return mode === "classic" || mode === "daily";
+  return mode === "classic" || mode === "daily" || mode === "practice"; // [v1.9.1] l'Allenamento segue la curva Classic
 }
 function stageRamp(first, last) {
   return Math.max(0, Math.min(1, (stage + 1 - first) / (last - first)));
@@ -1424,7 +1514,7 @@ function scoreMult() {
 }
 
 function addFever(amount) {
-  if (feverActive()) return;
+  if (feverActive() || mode === "practice") return; // [v1.9.1] niente Frenesia in Allenamento
   feverMeter = Math.min(1, feverMeter + amount);
   if (feverMeter >= 1) startFever();
 }
@@ -1445,22 +1535,33 @@ function startFever() {
 }
 
 // [v1.7.0] near-miss: un pipistrello è passato vicinissimo senza toccarti
-function registerGraze() {
+// [v1.9.1] perfect: lo sfioro è anche un Perfect Dodge (stessi punti, cambiano solo scritta e suono)
+function registerGraze(perfect) {
   grazeChain = grazeTimer > 0 ? grazeChain + 1 : 1;
   grazeTimer = CONFIG.grazeChainTime;
   const pts =
     (CONFIG.grazePoints + Math.min(grazeChain - 1, CONFIG.grazeChainMax)) *
     (feverActive() ? CONFIG.feverMult : 1);
   score += pts;
-  stats.grazes++;
   run.grazes++;
-  stats.bestRunGrazes = Math.max(stats.bestRunGrazes, run.grazes);
+  if (mode !== "practice") {
+    // [v1.9.1] l'Allenamento non tocca le statistiche
+    stats.grazes++;
+    stats.bestRunGrazes = Math.max(stats.bestRunGrazes, run.grazes);
+  }
   addFever(CONFIG.grazeFever);
   if (mode === "time") timeLeft = Math.min(CONFIG.timeCap, timeLeft + CONFIG.grazeTimeBonus);
   const cx = player.x + player.w / 2;
-  popup(cx, player.y - 8, t("close") + " +" + pts, "#7df9ff");
-  rings.push({ x: cx, y: player.y + player.h / 2, r: 14, life: 0.35, max: 0.35 });
-  SFX.graze(Math.min(grazeChain, 4));
+  if (perfect) {
+    perfectRun++;
+    popup(cx, player.y - 8, t("perfect") + " +" + pts, "#ffffff");
+    rings.push({ x: cx, y: player.y + player.h / 2, r: 18, life: 0.45, max: 0.45 });
+    SFX.perfect();
+  } else {
+    popup(cx, player.y - 8, t("close") + " +" + pts, "#7df9ff");
+    rings.push({ x: cx, y: player.y + player.h / 2, r: 14, life: 0.35, max: 0.35 });
+    SFX.graze(Math.min(grazeChain, 4));
+  }
   codexSeen("graze"); // [v1.7.2]
   checkAch();
 }
@@ -1582,13 +1683,14 @@ function resetGame() {
   shards = [];
   rings = [];
   hudWarned = {}; // [v1.8.3]
+  perfectRun = 0; // [v1.9.1]
 }
 function startGame() {
   mode = selectedMode;
   dailyKey = todayKey();
   dailySeed = hashString("ctc-" + dailyKey);
   resetGame();
-  MUSIC.game.currentTime = 0;
+  restartGameMusic(); // [v1.9.1] ogni partita riparte dalla prima traccia
   applyMusicRate();
   countdown = CONFIG.countdown;
   lastCount = 0;
@@ -1670,6 +1772,7 @@ function endRun(reason) {
   }
 }
 function finishGame() {
+  if (mode === "practice") return finishPractice(); // [v1.9.1] niente record, XP, missioni
   state = "gameover";
   run.ended = true;
   stats.games++;
@@ -1886,6 +1989,7 @@ function buildWavePlan() {
   if (!pool.length) pool = ["wall"];
   let id = pool[Math.floor(rnd() * pool.length)];
   if (FORCE_PATTERN && PATTERNS[FORCE_PATTERN]) id = FORCE_PATTERN;
+  if (mode === "practice") id = practice.pattern; // [v1.9.1] ondata scelta in Allenamento
 
   let built = PATTERNS[id].build(tier);
   const mirror = rnd() < 0.5;
@@ -1973,6 +2077,109 @@ function startStage() {
   applyMusicRate();
 }
 
+// ---- [v1.9.1] ALLENAMENTO ----
+// Sessione isolata: un'ondata esistente a uno stage scelto, ripetuta con lo stesso seme.
+// Nessuna scrittura su record, XP, missioni, obiettivi, skin, Codex, statistiche o Daily.
+function practiceMinStage(id) {
+  const p = PATTERNS[id];
+  return (p.fairFrom ?? p.from) + 1; // primo stage in cui l'ondata compare in Classic
+}
+function setPractice(pattern, stageNum, variant) {
+  if (PATTERNS[pattern]) practice.pattern = pattern;
+  const min = practiceMinStage(practice.pattern);
+  const s = Number.isFinite(stageNum) ? Math.round(stageNum) : practice.stage;
+  practice.stage = Math.max(min, Math.min(CONFIG.practiceStageMax, s));
+  if (Number.isFinite(variant)) practice.variant = Math.max(1, Math.round(variant));
+  renderPractice();
+}
+function startPractice() {
+  mode = "practice";
+  practiceSeed = hashString(
+    "ctc-practice-" + practice.pattern + "-" + practice.stage + "-" + practice.variant
+  );
+  resetGame();
+  stage = practice.stage - 1;
+  coinsCaught = stage * CONFIG.stageSize; // stessa velocità e caduta dello stage in Classic
+  theme = prevTheme = stage % 3;
+  practice.clears = 0;
+  practice.perfect = 0;
+  practice.wave = 0;
+  practice.live = false;
+  practice.next = 0;
+  restartGameMusic();
+  applyMusicRate();
+  countdown = CONFIG.countdown;
+  lastCount = 0;
+  state = "countdown";
+}
+function practiceWave() {
+  practice.wave++;
+  practice.live = true;
+  startStage(); // stesso seme per ogni ripetizione: stessa ondata
+}
+function updatePractice(dt) {
+  if (practice.live) {
+    if (!wavePending && !items.some((it) => it.bad)) {
+      practice.live = false;
+      practice.clears++;
+      practice.next = CONFIG.practiceGap;
+      popup(FIELD_W / 2, 250, t("pr_clear"), NEON.gold);
+      SFX.gold();
+    }
+  } else if (practice.next > 0) {
+    practice.next -= dt;
+    if (practice.next <= 0) practiceWave();
+  }
+}
+function registerPerfectDodge() {
+  perfectRun++;
+  if (mode === "practice") practice.perfect++;
+  const cx = player.x + player.w / 2;
+  // due pipistrelli insieme: una sola scritta "x2"
+  const last = popups.find((p) => p.group === "perfect" && p.max - p.life < HUD.groupWindow);
+  if (last) {
+    last.hits++;
+    last.text = t("perfect") + " x" + last.hits;
+    last.life = last.max;
+  } else {
+    popups.push({
+      x: cx,
+      y: player.y - 26,
+      text: t("perfect"),
+      color: "#ffffff",
+      life: 0.9,
+      max: 0.9,
+      group: "perfect",
+      hits: 1
+    });
+  }
+  rings.push({ x: cx, y: player.y + player.h / 2, r: 18, life: 0.45, max: 0.45 });
+  SFX.perfect();
+}
+// fine della sessione (colpito o uscita dalla pausa): si torna alla scelta dell'ondata
+function finishPractice(quit) {
+  practice.last = { clears: practice.clears, perfect: practice.perfect, waves: practice.wave };
+  practice.live = false;
+  state = "practice";
+  if (!quit) SFX.gameover();
+}
+function leavePractice() {
+  mode = selectedMode;
+  goToMenu();
+}
+function renderPractice() {
+  document
+    .querySelectorAll(".pr-wave")
+    .forEach((b) => b.classList.toggle("selected", b.dataset.pattern === practice.pattern));
+  $("pr-stage").textContent = practice.stage;
+  $("pr-seed").textContent = "#" + practice.variant;
+  const l = practice.last;
+  $("pr-last").textContent = l
+    ? t("pr_last").replace("{c}", l.clears).replace("{p}", l.perfect)
+    : t("pr_none");
+  $("btn-pause-menu").textContent = t(mode === "practice" ? "pr_exit" : "menu");
+}
+
 // ---- LINGUA E MENU ----
 function refreshModeUI() {
   modeBtns.forEach((b) => b.classList.toggle("selected", b.dataset.mode === selectedMode));
@@ -2037,6 +2244,7 @@ function unlock(id) {
   saveStats();
 }
 function checkAch() {
+  if (mode === "practice") return; // [v1.9.1] nessun obiettivo in Allenamento
   for (const a of ACH) {
     if (!stats.ach[a.id] && a.test()) unlock(a.id);
   }
@@ -2417,10 +2625,25 @@ onClick("btn-biomefx", () => {
   refreshFxButton();
 });
 onClick("btn-resume", togglePause);
-onClick("btn-pause-menu", goToMenu);
+onClick("btn-pause-menu", () => (mode === "practice" ? finishPractice(true) : goToMenu())); // [v1.9.1]
 onClick("btn-retry", startGame);
 onClick("btn-over-menu", goToMenu);
 onClick("btn-pause", togglePause);
+// [v1.9.1] Allenamento
+onClick("btn-practice", () => goTo("practice"));
+onClick("btn-practice-start", startPractice);
+onClick("btn-practice-back", leavePractice);
+onClick("btn-pr-minus", () => setPractice(practice.pattern, practice.stage - 1));
+onClick("btn-pr-plus", () => setPractice(practice.pattern, practice.stage + 1));
+onClick("btn-pr-seed", () => setPractice(practice.pattern, practice.stage, practice.variant + 1));
+document.querySelectorAll(".pr-wave").forEach((b) =>
+  b.addEventListener("click", () => {
+    unlockAudio();
+    SFX.click();
+    setPractice(b.dataset.pattern, practice.stage);
+    b.blur();
+  })
+);
 
 modeBtns.forEach((b) =>
   b.addEventListener("click", () => {
@@ -2532,6 +2755,7 @@ function syncScreens() {
     codex: el.codex,
     access: el.access,
     data: el.data,
+    practice: el.practice, // [v1.9.1]
     paused: el.pause,
     gameover: el.gameover
   };
@@ -2540,7 +2764,7 @@ function syncScreens() {
   // [v1.8.0] pulsante schermo intero nel menu, in pausa e a fine partita
   $("btn-fullscreen").classList.toggle(
     "hidden",
-    !FS_OK || !["menu", "paused", "gameover", "settings", "access"].includes(state)
+    !FS_OK || !["menu", "paused", "gameover", "settings", "access", "practice"].includes(state)
   );
   if (state === "menu") refreshModeUI();
   if (state === "menu") reloadIfUpdated(); // [audit]
@@ -2550,6 +2774,7 @@ function syncScreens() {
   if (state === "welcome" || state === "codex") extHook("welcome", "render", state); // [v1.7.2]
   if (state === "access" || state === "data") extHook("options", "render", state);
   if (state === "gameover") fillGameOver();
+  if (state === "practice" || state === "paused") renderPractice(); // [v1.9.1]
   if (state !== "data") disarmReset(); // [v1.7.2] RESET DATA ora è in Salvataggi
 }
 
@@ -2581,6 +2806,9 @@ window.addEventListener("keydown", (e) => {
   if ((e.key === " " || e.key === "Enter") && (state === "menu" || state === "gameover")) {
     SFX.click();
     startGame();
+  } else if ((e.key === " " || e.key === "Enter") && state === "practice") {
+    SFX.click(); // [v1.9.1] Invio o Spazio: riparte la stessa sessione
+    startPractice();
   }
   if (
     (e.key === "p" || e.key === "P" || e.key === "Escape") &&
@@ -2599,6 +2827,7 @@ window.addEventListener("keydown", (e) => {
     goToMenu();
   // [v1.7.2] Esc nelle schermate nuove
   else if (e.key === "Escape" && (state === "access" || state === "data")) goTo("settings");
+  else if (e.key === "Escape" && state === "practice") leavePractice(); // [v1.9.1]
   else if (e.key === "Escape" && (state === "welcome" || state === "codex"))
     extHook("welcome", "escape");
   if (state === "menu" && e.key >= "1" && e.key <= "4") selectMode(MODES[Number(e.key) - 1]);
@@ -2691,6 +2920,7 @@ function update(dt) {
       state = "playing";
       goFlash = 0.6;
       SFX.go();
+      if (mode === "practice") practiceWave(); // [v1.9.1] la prima ondata parte al VIA
     }
     updateEffects(dt);
     return;
@@ -2708,7 +2938,7 @@ function update(dt) {
   updateEffects(dt);
   movePlayer(dt);
   runTime += dt;
-  extHook("welcome", "tick", dt); // [v1.7.2] suggerimenti della prima volta
+  if (mode !== "practice") extHook("welcome", "tick", dt); // [v1.7.2] suggerimenti della prima volta
   invuln = Math.max(0, invuln - dt);
   const hadMagnet = magnetTimer > 0, // [v1.8.3]
     hadSlow = slowTimer > 0;
@@ -2755,11 +2985,14 @@ function update(dt) {
     }
   }
 
-  spawnTimer += dt;
-  if (spawnTimer >= currentSpawnInterval()) {
-    spawnTimer = 0;
-    const count = Math.random() < CONFIG.burstChance ? 2 + Math.floor(Math.random() * 2) : 1;
-    for (let i = 0; i < count; i++) spawnItem();
+  // [v1.9.1] in Allenamento arrivano solo gli oggetti dell'ondata scelta
+  if (mode !== "practice") {
+    spawnTimer += dt;
+    if (spawnTimer >= currentSpawnInterval()) {
+      spawnTimer = 0;
+      const count = Math.random() < CONFIG.burstChance ? 2 + Math.floor(Math.random() * 2) : 1;
+      for (let i = 0; i < count; i++) spawnItem();
+    }
   }
 
   const fall = currentFall() * slowCur;
@@ -2834,17 +3067,21 @@ function update(dt) {
         }
       } else if (it.power) {
         activatePowerup(it.kind);
-        stats.powerups++;
+        if (mode !== "practice") stats.powerups++; // [v1.9.1]
         run.powerups++;
         player.pop = 1.2;
         burst(cx, cy, "#ffffff", 14);
         popup(cx, cy, t(it.kind), "#ffffff");
       } else {
-        coinsCaught++;
+        // [v1.9.1] in Allenamento la difficoltà resta quella scelta e le statistiche non cambiano
+        const practicing = mode === "practice";
+        if (!practicing) coinsCaught++;
         streak++;
-        stats.coins++;
         run.coins++;
-        stats.bestStreak = Math.max(stats.bestStreak, streak);
+        if (!practicing) {
+          stats.coins++;
+          stats.bestStreak = Math.max(stats.bestStreak, streak);
+        }
         run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
         codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
         if (streak === CONFIG.comboStep) codexSeen("combo");
@@ -2852,7 +3089,7 @@ function update(dt) {
         score += value;
         player.pop = it.kind === "gold" ? 1.3 : 1;
         if (it.kind === "gold") {
-          stats.gold++;
+          if (!practicing) stats.gold++;
           run.gold++;
           SFX.gold();
           hitStop = Math.max(hitStop, CONFIG.hitStopGold);
@@ -2875,6 +3112,8 @@ function update(dt) {
       return false;
     }
 
+    // [v1.9.1] un passaggio durante l'invulnerabilità non conta come Perfect Dodge
+    if (it.bad && invuln > 0) it.noPerfect = true;
     // [v1.7.0] near-miss: misura la distanza minima mentre il pipistrello ti passa accanto
     if (it.bad && !it.grazed && invuln <= 0) {
       if (iBox.y < pBox.y + pBox.h && iBox.y + iBox.h > pBox.y) {
@@ -2882,7 +3121,13 @@ function update(dt) {
         if (gapX < it.minGap) it.minGap = gapX;
       } else if (iBox.y >= pBox.y + pBox.h) {
         it.grazed = true; // controllato una volta sola
-        if (it.minGap > 0 && it.minGap <= CONFIG.grazeDist) registerGraze();
+        // [v1.9.1] Perfect Dodge: il pipistrello è passato del tutto, senza impatto, a non più di
+        // perfectDodgeDist px dal bordo della hitbox. Uno per pipistrello. Solo scritta e suono:
+        // nelle modalità lo sfioro dà gli stessi punti di prima; in Allenamento nessun punto.
+        const perfect = !it.noPerfect && it.minGap <= CONFIG.perfectDodgeDist;
+        const graze = it.minGap > 0 && it.minGap <= CONFIG.grazeDist;
+        if (mode === "practice" ? perfect : perfect && !graze) registerPerfectDodge();
+        else if (graze) registerGraze(perfect);
       }
     }
 
@@ -2897,6 +3142,7 @@ function update(dt) {
   });
 
   if (dead) endRun("bat");
+  else if (mode === "practice") updatePractice(dt); // [v1.9.1]
 }
 
 // ---- DISEGNO ----
@@ -3516,7 +3762,9 @@ function drawScene() {
   ctx.font = uiFont(20);
   ctx.textAlign = "left";
   neonGlow(NEON.gold, 8); // [v1.9.0] punteggio con un leggero bagliore
-  hudText(t("points") + ": " + Math.round(displayScore), 10, 27, NEON.gold);
+  // [v1.9.1] in Allenamento al posto dei punti c'è il nome della sessione
+  if (mode === "practice") hudText(t("practice"), 10, 27, NEON.cyan);
+  else hudText(t("points") + ": " + Math.round(displayScore), 10, 27, NEON.gold);
   neonGlowOff();
   ctx.textAlign = "right";
   hudText(
@@ -3525,6 +3773,12 @@ function drawScene() {
     27,
     "#4cc9f0"
   );
+  if (mode === "practice") {
+    // [v1.9.1] ripetizioni superate e Perfect Dodge della sessione, sotto lo stage (a destra c'è la pausa)
+    ctx.textAlign = "center";
+    ctx.font = uiFont(13);
+    hudText(t("pr_clears") + " " + practice.clears + " · PD " + practice.perfect, FIELD_W / 2, 46, "#ffffff");
+  }
 
   // [v1.8.3] stage sempre visibile: al centro in Classic e Daily, sotto il tempo nelle modalità a tempo
   {

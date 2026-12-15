@@ -1168,6 +1168,187 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
     JSON.stringify(a) === JSON.stringify(b), JSON.stringify({ a: [a.score, a.coins, a.state], b: [b.score, b.coins, b.state] }));
 }
 
+/* ---------- [v1.9.1] Allenamento, Perfect Dodge, seconda musica, titolo fermo ---------- */
+{
+  // Perfect Dodge: un pipistrello che passa accanto al personaggio fermo a una distanza scelta
+  // (bordo a bordo delle hitbox, coordinate logiche). hz = frequenza dello schermo simulata.
+  const dodge = (opts) => {
+    const h = loadGame();
+    const o = Object.assign({ mode: "practice", gaps: [3], hz: 60, invuln: false, pauseAt: -1 }, opts);
+    return vm.runInContext(`(() => {
+      const o = ${JSON.stringify(o)};
+      mode = o.mode; practiceSeed = 1; resetGame();
+      CONFIG.spawnMin = 1e9; // nessun oggetto casuale: solo i pipistrelli della prova
+      stage = 1; coinsCaught = stage * CONFIG.stageSize; theme = prevTheme = 1;
+      practice.live = false; practice.next = 0; practice.perfect = 0;
+      state = "playing";
+      const pb = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
+      const hb = batHitboxNow();
+      for (const g of o.gaps) {
+        const it = makeItem(0, "bat");
+        const pad = (it.size * (1 - hb)) / 2;
+        // g >= 0: a destra del personaggio; g < 0: a sinistra (distanza -g); "hit": sopra il personaggio
+        it.x = it.baseX = g === "hit" ? player.x + player.w / 2 - it.size / 2
+          : g >= 0 ? pb.x + pb.w + g - pad : pb.x + g - it.size + pad;
+        it.y = player.y - 200;
+        items.push(it);
+      }
+      if (o.invuln) invuln = 5;
+      const loop = globalThis.__rafQueue[0];
+      let tm = 1000, frames = 0;
+      const startStats = JSON.stringify(stats);
+      while (items.some((it) => it.bad) && state === "playing" && frames < 2000) {
+        tm += 1000 / o.hz; frames++;
+        if (frames === o.pauseAt) { togglePause(); for (let k = 0; k < 30; k++) { tm += 1000 / o.hz; loop(tm); } togglePause(); }
+        loop(tm);
+      }
+      const pop = popups.find((p) => p.group === "perfect");
+      return { perfect: practice.perfect, perfectRun, score, grazes: run.grazes, state, hit: state !== "playing",
+        text: pop ? pop.text : "", statsSame: JSON.stringify(stats) === startStats };
+    })()`, h.ctx);
+  };
+  const thr = vm.runInContext("CONFIG.perfectDodgeDist", loadGame().ctx);
+  const inside = dodge({ gaps: [thr] }), outside = dodge({ gaps: [thr + 0.5] }), hit = dodge({ gaps: ["hit", thr] });
+  check("Perfect Dodge: appena dentro la soglia sì, appena fuori no (resta lo sfioro), l'impatto prevale",
+    inside.perfect === 1 && outside.perfect === 0 && outside.grazes === 1 && hit.perfect === 0 && hit.hit,
+    JSON.stringify({ soglia: thr, dentro: inside.perfect, fuori: [outside.perfect, outside.grazes], impatto: [hit.perfect, hit.state] }));
+  const two = dodge({ gaps: [2, -2] });
+  check("Perfect Dodge: due pipistrelli insieme, uno per pipistrello, una sola scritta x2",
+    two.perfect === 2 && two.text.endsWith("x2") && !two.hit, JSON.stringify(two));
+  const inv = dodge({ gaps: [2], invuln: true });
+  check("Perfect Dodge: escluso durante l'invulnerabilità", inv.perfect === 0, JSON.stringify(inv));
+  const rates = [30, 60, 144].map((hz) => dodge({ gaps: [thr, thr + 0.5, -1] , hz }).perfect + "/" + dodge({ gaps: [3], hz, pauseAt: 20 }).perfect);
+  check("Perfect Dodge: stesso esito a 30, 60 e 144 Hz, anche con una pausa durante il passaggio",
+    rates.every((r) => r === "2/1"), rates.join(" "));
+  const comp = ["classic", "daily", "time"].map((m) => [dodge({ mode: m, gaps: [3] }), dodge({ mode: m, gaps: [10] }), dodge({ mode: m, gaps: [3], invuln: true })]);
+  check("Perfect Dodge nelle modalità: scritta e suono sullo sfioro, stessi punti dello sfioro normale, niente con invulnerabilità",
+    comp.every(([p, g, inv]) => p.perfectRun === 1 && p.grazes === 1 && g.perfectRun === 0 && g.grazes === 1 &&
+      p.score === g.score && p.statsSame === false && inv.perfectRun === 0),
+    JSON.stringify(comp.map(([p, g, inv]) => [p.perfectRun, p.score, g.perfectRun, g.score, inv.perfectRun])));
+}
+{
+  // Allenamento: ondata e stage scelti, stesso seme a ogni ripetizione, solo oggetti dell'ondata
+  const session = (pattern, stageNum, variant, seconds) => {
+    const h = loadGame();
+    return vm.runInContext(`(() => {
+      setPractice(${JSON.stringify(pattern)}, ${stageNum}, ${variant});
+      startPractice();
+      const waves = [], seen = new WeakSet();
+      let extra = 0, ids = new Set(), fallOk = true;
+      const fallClassic = (() => { const m = mode, c = coinsCaught; mode = "classic"; const f = currentFall(); mode = m; return f; })();
+      for (let i = 0; i < 240 * ${seconds} && (state === "countdown" || state === "playing"); i++) {
+        invuln = 1e9; // qui si contano solo le ripetizioni: i pipistrelli attraversano il personaggio
+        update(STEP);
+        for (const it of items) if (!seen.has(it)) {
+          seen.add(it);
+          if (it.bad) {
+            if (!wavePlan) extra++;
+            (waves[practice.wave - 1] ||= []).push(Math.round(it.x) + ":" + Math.round(it.y));
+          }
+        }
+        if (wavePlan) ids.add(wavePlan.id);
+        if (Math.abs(currentFall() - fallClassic) > 1e-9) fallOk = false;
+      }
+      return { waves: waves.map((w) => w.join(",")), ids: [...ids], extra, fallOk, stage: stage + 1,
+        powerups: items.filter((it) => it.power).length, clears: practice.clears, mode, state };
+    })()`, h.ctx);
+  };
+  const a = session("stairs", 9, 1, 30), b = session("stairs", 9, 1, 30);
+  const others = [2, 3, 4, 5].map((v) => session("stairs", 9, v, 8).waves[0]);
+  check("Allenamento: solo l'ondata scelta allo stage scelto, con caduta uguale a Classic, niente oggetti casuali",
+    a.ids.length === 1 && a.ids[0] === "stairs" && a.stage === 9 && a.fallOk && a.extra === 0 && a.powerups === 0,
+    JSON.stringify({ ids: a.ids, stage: a.stage, fallOk: a.fallOk, extra: a.extra, ondate: a.waves.length }));
+  check("Allenamento: stessa ondata a ogni ripetizione e tra sessioni con lo stesso seme; NUOVO SEME la cambia",
+    a.waves.length >= 2 && a.waves.every((w) => w === a.waves[0]) && JSON.stringify(a.waves) === JSON.stringify(b.waves) &&
+      others.some((w) => w !== a.waves[0]) && a.clears >= 2,
+    `ripetizioni=${a.waves.length} superate=${a.clears} stesso seme=${JSON.stringify(a.waves) === JSON.stringify(b.waves)} altri semi diversi=${others.filter((w) => w !== a.waves[0]).length}/4`);
+  const h = loadGame();
+  const lim = vm.runInContext(`[
+    (setPractice("checker", 3), practice.stage), (setPractice("snake", 1), practice.stage),
+    (setPractice("wall", 99), practice.stage), (setPractice("wall", 1), practice.stage)].join(",")`, h.ctx);
+  check("Allenamento: stage dal primo in cui l'ondata compare in Classic fino al 20", lim === "8,4,20,2", lim);
+}
+{
+  // Isolamento: record, XP, missioni, obiettivi, Codex, statistiche, salvataggi e Daily invariati
+  const h = loadGame();
+  runGame(h, 120, "classic");
+  vm.runInContext(`state = "menu"`, h.ctx);
+  const dailySig = () => vm.runInContext(`(() => {
+    mode = "daily"; dailyKey = "2026-12-15"; dailySeed = hashString("ctc-" + dailyKey);
+    const out = [];
+    for (let s = 0; s < 6; s++) { stage = s; useRng(100000 + s); const p = buildWavePlan(); useRng(5); out.push(p.id + p.path.join("") + rnd().toFixed(6)); }
+    return out.join("|");
+  })()`, h.ctx);
+  const d1 = dailySig();
+  vm.runInContext(`mode = selectedMode; state = "menu"`, h.ctx);
+  const store1 = JSON.stringify([...h.localStorage._store.entries()].filter(([k]) => k !== "ctcSettings"));
+  const stats1 = JSON.stringify(h.stats);
+  const res = vm.runInContext(`(() => {
+    goTo("practice"); syncScreens();
+    setPractice("arrow", 12, 1);
+    startPractice();
+    let i = 0;
+    for (; i < 240 * 90 && state !== "practice"; i++) { targetX = 175; update(STEP); } // fermo nella colonna 2: colpito
+    const after = { state, last: practice.last, waves: practice.wave };
+    // seconda sessione: uscita rapida dalla pausa
+    startPractice();
+    for (let k = 0; k < 240 * 6; k++) update(STEP);
+    togglePause(); syncScreens();
+    const exitLabel = $("btn-pause-menu").textContent;
+    $("btn-pause-menu").click();
+    const quit = state;
+    leavePractice();
+    return { after, quit, exitLabel, menu: state, mode };
+  })()`, h.ctx);
+  const store2 = JSON.stringify([...h.localStorage._store.entries()].filter(([k]) => k !== "ctcSettings"));
+  const stats2 = JSON.stringify(h.stats);
+  const d2 = dailySig();
+  check("Allenamento: fine sessione al primo colpo con riepilogo, senza fine partita",
+    res.after.state === "practice" && res.after.last && res.after.last.waves >= 1, JSON.stringify(res.after));
+  check("Allenamento: uscita rapida dalla pausa e ritorno al menu con la modalità scelta",
+    res.quit === "practice" && res.menu === "menu" && res.mode === "classic" && res.exitLabel === "EXIT",
+    JSON.stringify({ quit: res.quit, menu: res.menu, mode: res.mode, label: res.exitLabel }));
+  check("Allenamento: record, XP, missioni, obiettivi, Codex, statistiche e salvataggi invariati; Daily identica",
+    store1 === store2 && stats1 === stats2 && d1 === d2,
+    `salvataggi uguali=${store1 === store2} statistiche uguali=${stats1 === stats2} daily uguale=${d1 === d2}`);
+}
+{
+  // Musica: due tracce di gioco in alternanza, in cache PWA, con i crediti
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const seq = [];
+    restartGameMusic(); seq.push(gameTrack);
+    nextGameTrack(GAME_TRACKS[0]); seq.push(gameTrack);
+    nextGameTrack(GAME_TRACKS[0]); seq.push(gameTrack); // evento di una traccia non più attiva: ignorato
+    nextGameTrack(GAME_TRACKS[1]); seq.push(gameTrack);
+    GAME_TRACKS[1].failed = true; nextGameTrack(GAME_TRACKS[0]); seq.push(gameTrack); // manca la seconda: si ripete la prima
+    GAME_TRACKS[1].failed = false;
+    nextGameTrack(GAME_TRACKS[0]); seq.push(gameTrack);
+    selectMode("classic"); startGame(); seq.push(gameTrack);
+    const loops = GAME_TRACKS.map((m) => m.loop).join(",");
+    settings.music = 0.3; applyVolumes(); stage = 4; applyMusicRate();
+    return { seq: seq.join(""), loops, vol: GAME_TRACKS.map((m) => m.volume).join(","),
+      rate: GAME_TRACKS[0].playbackRate === GAME_TRACKS[1].playbackRate, game: MUSIC.game === GAME_TRACKS[0] };
+  })()`, h.ctx);
+  const root = path.join(__dirname, "..");
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const credits = fs.readFileSync(path.join(root, "CREDITS.txt"), "utf8");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const file = fs.existsSync(path.join(root, "Assets", "music_game2.mp3")) && fs.statSync(path.join(root, "Assets", "music_game2.mp3")).size > 100000;
+  check("Musica di gioco: prima, seconda, prima...; ogni partita riparte dalla prima; stesso volume e velocità",
+    r.seq === "0110010" && r.loops === "false,false" && r.vol === "0.3,0.3" && r.rate && r.game, JSON.stringify(r));
+  check("Seconda traccia: file presente, nella cache PWA e nei crediti",
+    file && sw.includes('"Assets/music_game2.mp3"') && credits.includes("Neon Overdrive") && html.includes("Neon Overdrive"),
+    JSON.stringify({ file, sw: sw.includes("music_game2"), credits: credits.includes("Neon Overdrive") }));
+}
+{
+  // Titolo del menu fermo, moneta che gira
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  const still = /#screen-menu h1 \{\s*animation: none;/.test(css.slice(css.indexOf("/* ---- v1.9.1 ---- */")));
+  const spin = /\.menu-coin \{[^}]*animation: coin-spin/.test(css);
+  check("Menu: titolo senza rimbalzo, la moneta continua a girare", still && spin, JSON.stringify({ still, spin }));
+}
+
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {
