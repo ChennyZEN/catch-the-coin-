@@ -4,6 +4,8 @@
 "use strict";
 const { loadGame, runGame } = require("./harness.js");
 const vm = require("vm");
+const fs = require("fs"); // [v1.9.0]
+const path = require("path");
 
 const QUIET = process.argv.includes("--quiet");
 let failures = 0;
@@ -1080,6 +1082,90 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
   })()`, h.ctx);
   check("Il feedback non consuma numeri casuali e non lascia effetti dopo il riavvio",
     r.used === 0 && r.sameRnd && r.popups === 0 && r.toasts === 0 && r.warned === 0, JSON.stringify(r));
+}
+
+/* [v1.9.0] Restyling Neon: solo grafica. Bagliore solo sugli accenti e spento con qualità bassa o
+   alto contrasto, un solo carattere locale in cache, nessuna differenza di gioco con il disegno attivo. */
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const glowTexts = [];
+    ctx.fillText = (s) => { if (ctx.shadowBlur > 0) glowTexts.push(String(s)); };
+    mode = "classic"; resetGame(); state = "playing";
+    view.ox = 20; view.oy = 0;
+    items = [{ kind: "coin", bad: false, size: 30, x: 100, y: 300, phase: 0, age: 1, delay: 0 },
+             { kind: "bat", bad: true, size: 30, x: 200, y: 300, phase: 0, age: 1, delay: 0 }];
+    bannerTimer = 1; bannerText = "STAGE 2"; wavePending = true;
+    settings.quality = "high"; settings.contrast = false; trackFrame(16);
+    draw();
+    const on = glowTexts.slice();
+    const danger = on.includes(t("warning_wave"));
+    const leak = ctx.shadowBlur || 0;
+    glowTexts.length = 0;
+    settings.quality = "low"; trackFrame(16);
+    draw();
+    const low = glowTexts.length;
+    const bodyLow = document.body.classList.contains("fx-low");
+    settings.quality = "high"; trackFrame(16); settings.contrast = true;
+    glowTexts.length = 0;
+    draw();
+    const hc = glowTexts.length;
+    settings.contrast = false;
+    return { on: on.length, score: on.some((s) => s.startsWith(t("points"))), banner: on.includes("STAGE 2"),
+      danger, leak, low, hc, bodyLow, bodyBack: !document.body.classList.contains("fx-low") };
+  })()`, h.ctx);
+  check("Neon: bagliore su punteggio e striscione, mai sugli avvisi di pericolo, spento con qualità bassa e alto contrasto",
+    r.on > 0 && r.score && r.banner && !r.danger && r.leak === 0 && r.low === 0 &&
+      r.hc === 0 && r.bodyLow && r.bodyBack, JSON.stringify(r));
+}
+{
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const fonts = new Set();
+    const desc = Object.getOwnPropertyDescriptor;
+    let cur = "";
+    const _ft = ctx.fillText;
+    ctx.fillText = () => fonts.add(ctx.font);
+    ctx.strokeText = () => fonts.add(ctx.font);
+    mode = "time"; resetGame(); state = "countdown"; countdown = 2.5; draw();
+    state = "playing"; goFlash = 0.3; feverFlash = 0.5; bannerTimer = 1; bannerText = "X";
+    toasts.push({ text: "t", life: 1 }); popups.push({ text: "+1", x: 10, y: 10, life: 1, max: 1, color: "#fff" });
+    magnetTimer = 3; draw();
+    return { fonts: [...fonts], all: [...fonts].every((f) => f.endsWith(UI_FONT)) };
+  })()`, h.ctx);
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const swSrc = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+  const url = (css.match(/url\("(Assets\/[^"]+\.woff2)"\)/) || [])[1];
+  const fileOk = !!url && fs.existsSync(path.join(__dirname, "..", url));
+  const cached = !!url && swSrc.includes('"' + url + '"');
+  const preload = !!url && html.includes('href="' + url + '"');
+  const license = fs.existsSync(path.join(__dirname, "..", "Assets", "exo2-OFL.txt"));
+  check("Carattere Exo 2: usato da tutte le scritte del campo, file locale, in cache PWA e con licenza",
+    r.fonts.length > 3 && r.all && fileOk && cached && preload && license,
+    JSON.stringify({ fonts: r.fonts.length, all: r.all, url, fileOk, cached, preload, license }));
+}
+{
+  const play = (withDraw) => {
+    const h = loadGame();
+    return vm.runInContext(`(() => {
+      mode = "daily"; resetGame(); state = "playing";
+      settings.quality = "high"; trackFrame(16);
+      const log = [];
+      for (let i = 0; i < 60 * 40 && state === "playing"; i++) {
+        const target = items.find((it) => !it.bad);
+        keys["ArrowLeft"] = !!target && target.x + target.size / 2 < player.x + player.w / 2 - 6;
+        keys["ArrowRight"] = !!target && target.x + target.size / 2 > player.x + player.w / 2 + 6;
+        update(1 / 60);
+        if (${withDraw}) draw();
+        if (i % 60 === 0) log.push(score + ":" + coinsCaught + ":" + items.length);
+      }
+      return { score, coins: coinsCaught, log: log.join("|"), state, gameTime: +gameTime.toFixed(3) };
+    })()`, h.ctx);
+  };
+  const a = play(false), b = play(true);
+  check("Il disegno al neon non cambia la partita (Daily identica con e senza disegno)",
+    JSON.stringify(a) === JSON.stringify(b), JSON.stringify({ a: [a.score, a.coins, a.state], b: [b.score, b.coins, b.state] }));
 }
 
 require("./sw.js")(check).catch((err) => {

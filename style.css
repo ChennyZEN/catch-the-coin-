@@ -1,3 +1,13 @@
+/* [v1.9.0] Restyling Neon: carattere Exo 2 (SIL Open Font License 1.1, Assets/exo2-OFL.txt),
+   servito in locale e salvato nella cache della PWA: funziona anche offline */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("Assets/exo2.woff2") format("woff2");
+}
+
 :root {
   /* [v1.8.0] aree sicure (notch, barre di sistema): le legge anche game.js */
   --sat: env(safe-area-inset-top, 0px);
@@ -8,6 +18,23 @@
   --hot: #f72585;
   --gold: #ffd60a;
   --violet: #7209b7;
+  /* [v1.9.0] palette, spazi, caratteri e stati condivisi da tutte le schermate */
+  --font: "Exo 2", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --ink: #10002b;
+  --panel: rgba(10, 2, 30, 0.84);
+  --panel-solid: #0d0326;
+  --line: rgba(76, 201, 240, 0.55);
+  --line-soft: rgba(255, 255, 255, 0.14);
+  --text: #f4f1ff;
+  --text-dim: rgba(244, 241, 255, 0.72);
+  --sp-1: calc(var(--u, 4.8px) * 1);
+  --sp-2: calc(var(--u, 4.8px) * 2);
+  --sp-3: calc(var(--u, 4.8px) * 3);
+  --radius: calc(var(--u, 4.8px) * 1.6);
+  --glow-cyan: 0 0 calc(var(--u, 4.8px) * 2.6) rgba(76, 201, 240, 0.55);
+  --glow-pink: 0 0 calc(var(--u, 4.8px) * 2.6) rgba(247, 37, 133, 0.6);
+  --glow-gold: 0 0 calc(var(--u, 4.8px) * 2.6) rgba(255, 214, 10, 0.55);
+  --focus: 3px solid var(--gold);
 }
 
 * {
@@ -25,7 +52,7 @@ body {
   justify-content: center;
   align-items: center;
   overflow: hidden;
-  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font); /* [v1.9.0] */
   background: #06000f; /* [v1.8.0] niente sfondo sfumato: lo schermo è tutto canvas */
   padding: var(--sat) var(--sar) var(--sab) var(--sal); /* i menu restano nell'area sicura */
   -webkit-tap-highlight-color: transparent;
@@ -785,4 +812,227 @@ body.hc .codex-card.locked {
   border-radius: 0.5rem;
   text-align: center;
   pointer-events: none;
+}
+
+/* ---- v1.9.0 Restyling Neon ---- */
+/* Un solo stile per menu, pannelli, pausa, opzioni e fine partita.
+   Il bagliore resta sugli accenti (titoli, pulsante principale, selezione, focus);
+   con qualità bassa (body.fx-low) e con "Alto contrasto" (body.hc) si spegne. */
+
+.screen {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(76, 201, 240, 0.1), transparent 60%),
+    var(--panel);
+}
+#screen-menu {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(247, 37, 133, 0.3), transparent 55%),
+    radial-gradient(circle at 50% 100%, rgba(76, 201, 240, 0.14), transparent 50%),
+    linear-gradient(180deg, rgba(10, 2, 30, 0.92), rgba(36, 0, 70, 0.92));
+}
+#screen-pause,
+#screen-gameover {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(10, 2, 30, 0.7), rgba(10, 2, 30, 0.92) 75%);
+}
+
+/* Titoli: scritta al neon (bianca con alone colorato) */
+h1 {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: none;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  filter: none;
+  text-shadow:
+    0 0 calc(var(--u) * 0.6) #fff,
+    0 0 calc(var(--u) * 2) var(--hot),
+    0 0 calc(var(--u) * 5) var(--hot);
+}
+h2 {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #e9fbff;
+  text-shadow:
+    0 0 calc(var(--u) * 0.5) #fff,
+    0 0 calc(var(--u) * 2.4) var(--accent);
+}
+#screen-gameover h2 {
+  color: #ffe3f0;
+  text-shadow:
+    0 0 calc(var(--u) * 0.5) #fff,
+    0 0 calc(var(--u) * 2.4) var(--hot);
+}
+.subtitle,
+.setting-label,
+.list .row.section,
+.codex-group {
+  color: var(--accent);
+}
+.mode-desc,
+.opt-note {
+  color: var(--text-dim);
+}
+.stat strong,
+.list .row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pulsanti: vetro scuro con contorno al neon; niente ingrandimenti che tagliano il testo */
+.btn {
+  font-family: var(--font);
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(16, 4, 44, 0.86);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  text-transform: uppercase;
+}
+.btn:hover {
+  transform: translateY(-1px);
+  background: rgba(76, 201, 240, 0.16);
+  border-color: var(--accent);
+  box-shadow: var(--glow-cyan);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn-primary {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(247, 37, 133, 0.95), rgba(114, 9, 183, 0.95));
+  box-shadow: var(--glow-pink);
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, #ff4d9d, #8f2bd6);
+  border-color: var(--gold);
+  box-shadow: var(--glow-gold);
+}
+/* Scelta attiva: bordo oro e barra in basso (riconoscibile anche senza colori) */
+.btn.selected {
+  border-color: var(--gold);
+  background: rgba(255, 214, 10, 0.12);
+  box-shadow:
+    inset 0 calc(var(--u) * -0.8) 0 var(--gold),
+    var(--glow-gold);
+}
+
+/* Focus da tastiera: uguale ovunque */
+.btn:focus-visible,
+#btn-pause:focus-visible,
+#btn-fullscreen:focus-visible,
+.skin-card:focus-visible,
+.codex-card:focus-visible,
+input[type="range"]:focus-visible,
+textarea:focus-visible {
+  outline: var(--focus);
+  outline-offset: 3px;
+  box-shadow: var(--glow-gold);
+}
+
+/* Pulsanti piccoli sopra il campo */
+#btn-pause,
+#btn-fullscreen {
+  font-family: var(--font);
+  background: rgba(10, 2, 30, 0.78);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+}
+#btn-pause:hover,
+#btn-fullscreen:hover {
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: var(--glow-cyan);
+}
+
+/* Carte e riquadri */
+.skin-card,
+.codex-card,
+.codex-detail,
+.copy-area {
+  font-family: var(--font);
+  background: rgba(13, 3, 38, 0.86);
+  border-color: var(--line-soft);
+  border-radius: var(--radius);
+}
+.copy-area {
+  font-family: monospace;
+  border-color: var(--line);
+}
+.skin-card:not(.locked):hover,
+.codex-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--glow-cyan);
+}
+.skin-card.selected,
+.codex-card.selected {
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 calc(var(--u) * -0.8) 0 var(--gold),
+    var(--glow-gold);
+}
+.list .row {
+  border-bottom-color: var(--line-soft);
+}
+.list .row.section,
+.codex-group {
+  border-bottom-color: var(--line);
+}
+.xp-bar {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.xp-bar span {
+  background: linear-gradient(90deg, var(--accent), var(--hot));
+}
+.volumes input[type="range"],
+.opt-range input[type="range"] {
+  accent-color: var(--accent);
+}
+.menu-coin {
+  filter: drop-shadow(0 0 calc(var(--u) * 1.6) rgba(255, 214, 10, 0.7));
+}
+.version {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Effetti ridotti: qualità bassa o alto contrasto spengono i bagliori */
+body.fx-low h1,
+body.fx-low h2,
+body.hc h1,
+body.hc h2 {
+  text-shadow: none;
+}
+body.fx-low .btn,
+body.fx-low .btn:hover,
+body.fx-low .skin-card,
+body.fx-low .codex-card,
+body.fx-low #btn-pause:hover,
+body.fx-low #btn-fullscreen:hover,
+body.hc .btn,
+body.hc .btn:hover,
+body.hc .skin-card,
+body.hc .codex-card {
+  box-shadow: none;
+}
+body.fx-low .btn.selected,
+body.fx-low .skin-card.selected,
+body.fx-low .codex-card.selected,
+body.hc .btn.selected,
+body.hc .skin-card.selected,
+body.hc .codex-card.selected {
+  box-shadow: inset 0 calc(var(--u) * -0.8) 0 var(--gold);
+}
+body.fx-low .menu-coin {
+  filter: none;
+}
+body.hc .btn {
+  border: 3px solid #fff;
+  background: #000;
+}
+body.hc .btn.selected,
+body.hc .btn-primary {
+  border-color: var(--gold);
+  background: #3a0ca3;
 }

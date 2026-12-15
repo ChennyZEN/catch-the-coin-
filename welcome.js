@@ -121,7 +121,7 @@ function drawCodexIcon(canvasEl, id, unlocked) {
     c.fillStyle = "rgba(255, 255, 255, 0.08)";
     c.fillRect(0, 0, s, s);
     c.fillStyle = "rgba(255, 255, 255, 0.55)";
-    c.font = "bold " + Math.round(s * 0.55) + "px sans-serif";
+    c.font = uiFont(Math.round(s * 0.55));
     c.textAlign = "center";
     c.fillText("?", m, s * 0.72);
     c.restore();
@@ -157,7 +157,7 @@ function drawCodexIcon(canvasEl, id, unlocked) {
     drawPowerIcon(c, id, m, m, s * 0.38);
   } else if (id === "combo") {
     c.fillStyle = "#ffd60a";
-    c.font = "bold " + Math.round(s * 0.42) + "px sans-serif";
+    c.font = uiFont(Math.round(s * 0.42));
     c.textAlign = "center";
     c.fillText("x2", m, s * 0.66);
   } else if (id === "graze") {
@@ -263,7 +263,7 @@ function drawWelcomeArt() {
     c.closePath();
     c.fill();
     c.fillStyle = "#fff";
-    c.font = "bold 18px sans-serif";
+    c.font = uiFont(18);
     c.textAlign = "center";
     c.fillText("!", w * 0.82, h * 0.08 + 23);
     drawImg(c, IMG.bat, w * 0.82 - 20, h * 0.5, 40, 40, "#f72585");

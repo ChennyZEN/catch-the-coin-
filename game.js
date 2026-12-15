@@ -62,6 +62,38 @@ const HUD = {
   expireSec: 2 // s: ultimi secondi di un bonus a tempo, l'icona lampeggia e suona un avviso
 };
 
+// [v1.9.0] Restyling Neon: un solo carattere (Exo 2, OFL, in Assets/) e una sola palette
+// per menu, HUD e scritte sul campo. Solo grafica: non tocca simulazione, hitbox o ritmo.
+const UI_FONT = '"Exo 2", "Trebuchet MS", "Segoe UI", sans-serif';
+function uiFont(px) {
+  return "700 " + px + "px " + UI_FONT;
+}
+const NEON = {
+  cyan: "#4cc9f0",
+  pink: "#f72585",
+  gold: "#ffd60a",
+  ink: "#10002b" // contorno scuro delle scritte
+};
+// il bagliore resta sugli accenti (punteggio, striscioni, conto alla rovescia, bordo del campo)
+// e si spegne con qualità bassa e con "Alto contrasto"
+function neonOn() {
+  return !lowFx && !settings.contrast;
+}
+// blur in unità del campo: shadowBlur ignora la scala del canvas, quindi si moltiplica per la vista
+function neonGlow(color, blur) {
+  if (!neonOn()) return;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur * view.s * view.dpr;
+}
+function neonGlowOff() {
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+}
+// il carattere arriva dal file locale (anche offline); finché non è pronto si usa quello di sistema
+if (document.fonts && document.fonts.load) {
+  document.fonts.load(uiFont(20)).catch(() => {});
+}
+
 // ---- ELEMENTI HTML ----
 const el = {
   menu: $("screen-menu"),
@@ -1288,7 +1320,34 @@ function drawTheme(idx, alpha) {
       ctx.fillRect(0, 0, FIELD_W, FIELD_H);
     }
   }
+  if (neonOn()) drawNeonFloor(idx, alpha); // [v1.9.0]
   ctx.restore();
+}
+// [v1.9.0] pavimento al neon: griglia in prospettiva, ferma e molto tenue, nel quinto basso del campo.
+// Un colore per ambiente. Non si muove e resta sotto oggetti, segni a terra e personaggio.
+const NEON_FLOOR = ["rgba(247, 37, 133, ", "rgba(76, 201, 240, ", "rgba(157, 78, 221, "];
+function drawNeonFloor(idx, alpha) {
+  const top = FIELD_H * 0.8;
+  const col = NEON_FLOOR[idx] || NEON_FLOOR[0];
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = col + "0.10)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = -6; i <= 6; i++) {
+    ctx.moveTo(FIELD_W / 2 + i * 22, top);
+    ctx.lineTo(FIELD_W / 2 + i * 90, FIELD_H);
+  }
+  for (let k = 1; k <= 5; k++) {
+    const y = top + (FIELD_H - top) * Math.pow(k / 5, 1.8);
+    ctx.moveTo(0, y);
+    ctx.lineTo(FIELD_W, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = col + "0.35)"; // orizzonte
+  ctx.beginPath();
+  ctx.moveTo(0, top);
+  ctx.lineTo(FIELD_W, top);
+  ctx.stroke();
 }
 function drawBackground() {
   if (themeFade < 1) drawTheme(prevTheme, 1);
@@ -2196,7 +2255,13 @@ function trackFrame(ms) {
   // [v1.7.2] impostazione "Qualità": Alta e Bassa scavalcano la scelta automatica
   if (settings.quality === "high") lowFx = false;
   else if (settings.quality === "low") lowFx = true;
+  // [v1.9.0] con qualità bassa anche i menu spengono i bagliori (classe fx-low sul body)
+  if (lowFx !== lowFxBody && document.body) {
+    lowFxBody = lowFx;
+    document.body.classList.toggle("fx-low", lowFx);
+  }
 }
+let lowFxBody = false;
 
 // ---- COLLISIONI CON HITBOX RIDOTTE ----
 function box(x, y, w, h, scale) {
@@ -2846,7 +2911,7 @@ function drawWarningMark(cx) {
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 18px sans-serif";
+  ctx.font = uiFont(18);
   ctx.textAlign = "center";
   ctx.fillText("!", cx, 29);
   ctx.restore();
@@ -3046,7 +3111,7 @@ function drawWind() {
     }
   } else {
     ctx.globalAlpha = 0.9;
-    ctx.font = "bold 18px sans-serif";
+    ctx.font = uiFont(18);
     ctx.textAlign = "center";
     ctx.fillStyle = "#cfe3ff";
     ctx.fillText(t("wind"), FIELD_W / 2, 120);
@@ -3299,7 +3364,7 @@ function drawHudIcons() {
     } else if (ic.kind === "fever") {
       drawBolt(ctx, x, y, r * 0.85, ic.color);
     } else if (ic.kind === "combo") {
-      ctx.font = "bold 13px sans-serif";
+      ctx.font = uiFont(13);
       ctx.fillStyle = ic.color;
       ctx.fillText("x" + ic.mult, x, y + 5);
     } else if (ic.kind === "muted") {
@@ -3322,7 +3387,7 @@ function drawHudIcons() {
       ctx.stroke();
     }
     if (ic.caption) {
-      ctx.font = "bold 11px sans-serif";
+      ctx.font = uiFont(11);
       hudText(ic.caption, x, y + r + 15, ic.expiring ? "#ffffff" : ic.color); // [v1.8.3]
     }
     x += r * 2 + 12;
@@ -3420,7 +3485,7 @@ function drawScene() {
 
   // [v1.8.3] scritte "+N": restano leggibili sopra la notte, ma diventano trasparenti
   // quando passano sopra un pipistrello, così la sua traiettoria si vede sempre
-  ctx.font = "bold 18px sans-serif";
+  ctx.font = uiFont(18);
   ctx.textAlign = "center";
   for (const tx of popups) {
     const a = Math.max(0, tx.life / tx.max);
@@ -3448,9 +3513,11 @@ function drawScene() {
   drawFeverUI();
 
   // HUD (non trema)
-  ctx.font = "bold 20px sans-serif";
+  ctx.font = uiFont(20);
   ctx.textAlign = "left";
-  hudText(t("points") + ": " + Math.round(displayScore), 10, 27, "#ffd60a");
+  neonGlow(NEON.gold, 8); // [v1.9.0] punteggio con un leggero bagliore
+  hudText(t("points") + ": " + Math.round(displayScore), 10, 27, NEON.gold);
+  neonGlowOff();
   ctx.textAlign = "right";
   hudText(
     t("speed") + ": x" + (currentPlayerSpeed() / CONFIG.playerSpeed).toFixed(1),
@@ -3463,7 +3530,7 @@ function drawScene() {
   {
     const timed = mode === "time" || mode === "zen";
     ctx.textAlign = "center";
-    ctx.font = timed ? "bold 12px sans-serif" : "bold 16px sans-serif";
+    ctx.font = timed ? uiFont(12) : uiFont(16);
     hudText(t("stage") + " " + (stage + 1), FIELD_W / 2, timed ? 44 : 26, "#ffffff");
   }
 
@@ -3471,7 +3538,7 @@ function drawScene() {
     const sec = Math.ceil(timeLeft);
     const urgent = mode === "time" && sec <= 10 && Math.sin(gameTime * 10) > 0;
     ctx.textAlign = "center";
-    ctx.font = "bold 22px sans-serif";
+    ctx.font = uiFont(22);
     hudText(
       t("time") + " " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"),
       FIELD_W / 2,
@@ -3483,7 +3550,7 @@ function drawScene() {
   // [v1.7.2] Frenesia, combo, power-up e muto come icone con timer circolare
   drawHudIcons();
 
-  ctx.font = "bold 14px sans-serif";
+  ctx.font = uiFont(14);
   ctx.textAlign = "left";
   let ly = 100;
   const line = (text, color) => {
@@ -3531,7 +3598,7 @@ function drawScene() {
 
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
-  ctx.font = "bold 15px sans-serif";
+  ctx.font = uiFont(15);
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#10002b";
   const toastY = hudIcons().length ? 104 : 64; // [v1.7.2] sotto le icone dell'HUD
@@ -3563,12 +3630,14 @@ function drawScene() {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     ctx.globalAlpha = Math.min(1, feverFlash / 0.4);
-    ctx.font = "bold 44px sans-serif"; // [v1.8.0] era 56px
+    ctx.font = uiFont(44); // [v1.8.0] era 56px
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#10002b";
     ctx.strokeText(t("fever_banner"), FIELD_W / 2, FEVER_BANNER_Y);
-    ctx.fillStyle = "#ffd60a";
+    neonGlow(NEON.pink, 16); // [v1.9.0]
+    ctx.fillStyle = NEON.gold;
     ctx.fillText(t("fever_banner"), FIELD_W / 2, FEVER_BANNER_Y);
+    neonGlowOff();
     ctx.globalAlpha = 1;
   }
 
@@ -3577,17 +3646,19 @@ function drawScene() {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     // [v1.8.0] striscione più in alto e più piccolo (prima 40px a y=170): il centro resta libero
-    ctx.font = "bold 32px sans-serif";
+    ctx.font = uiFont(32);
     ctx.lineWidth = 6;
     ctx.strokeStyle = "#10002b";
     ctx.strokeText(bannerText, FIELD_W / 2, 146);
-    ctx.fillStyle = "#ffd60a";
+    neonGlow(NEON.pink, 12); // [v1.9.0] bagliore solo sul titolo, non sugli avvisi di pericolo
+    ctx.fillStyle = NEON.gold;
     ctx.fillText(bannerText, FIELD_W / 2, 146);
+    neonGlowOff();
     // [v1.8.3] con "movimento ridotto" l'avviso resta fisso invece di lampeggiare
     if (wavePending && (REDUCED || Math.sin(gameTime * 14) > 0)) {
       const zen = mode === "zen";
       const msg = zen ? t("coin_shower") : t("warning_wave");
-      ctx.font = "bold 19px sans-serif";
+      ctx.font = uiFont(19);
       ctx.strokeText(msg, FIELD_W / 2, 176);
       ctx.fillStyle = zen ? "#ffd60a" : "#ff4d6d";
       ctx.fillText(msg, FIELD_W / 2, 176);
@@ -3597,7 +3668,7 @@ function drawScene() {
       }
     }
     if (wavePending && !(mode === "zen") && wavePlan) {
-      ctx.font = "bold 16px sans-serif";
+      ctx.font = uiFont(16);
       ctx.lineWidth = 5;
       ctx.strokeText(t("pat_" + wavePlan.id), FIELD_W / 2, 199);
       ctx.fillStyle = "#ffffff";
@@ -3610,20 +3681,24 @@ function drawScene() {
   if (state === "countdown") {
     const n = Math.ceil(countdown);
     const frac = countdown - (n - 1);
-    ctx.font = "bold " + Math.round(80 + 40 * frac) + "px sans-serif";
+    ctx.font = uiFont(Math.round(80 + 40 * frac));
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#10002b";
     ctx.strokeText(n, FIELD_W / 2, FIELD_H / 2);
+    neonGlow(NEON.cyan, 18); // [v1.9.0]
     ctx.fillStyle = "#fff";
     ctx.fillText(n, FIELD_W / 2, FIELD_H / 2);
+    neonGlowOff();
   } else if (goFlash > 0) {
     ctx.globalAlpha = Math.min(1, goFlash / 0.3);
-    ctx.font = "bold 90px sans-serif";
+    ctx.font = uiFont(90);
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#10002b";
     ctx.strokeText(t("go"), FIELD_W / 2, FIELD_H / 2);
-    ctx.fillStyle = "#ffd60a";
+    neonGlow(NEON.pink, 18); // [v1.9.0]
+    ctx.fillStyle = NEON.gold;
     ctx.fillText(t("go"), FIELD_W / 2, FIELD_H / 2);
+    neonGlowOff();
     ctx.globalAlpha = 1;
   }
 }
@@ -3670,9 +3745,14 @@ function draw() {
   ctx.restore();
   if (view.ox >= 1 || view.oy >= 1) {
     // bordo sottile del campo: i limiti del gioco restano chiari
-    ctx.strokeStyle = "rgba(76, 201, 240, 0.35)";
+    // [v1.9.0] linea al neon: più visibile, con bagliore verso l'esterno (fuori dal campo)
+    ctx.save();
+    ctx.strokeStyle = neonOn() ? "rgba(76, 201, 240, 0.7)" : "rgba(76, 201, 240, 0.45)";
     ctx.lineWidth = 2 / view.s;
+    neonGlow(NEON.cyan, 6);
     ctx.strokeRect(-1 / view.s, -1 / view.s, FIELD_W + 2 / view.s, FIELD_H + 2 / view.s);
+    neonGlowOff();
+    ctx.restore();
   }
 }
 

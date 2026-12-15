@@ -20,6 +20,12 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.9.0
+- Neon restyle: one look for menus, pause, settings and game over, with a new font (Exo 2) and shared colours and focus states
+- Neon glow only on accents (score, banners, countdown, field border) and switched off with low quality or high contrast
+- Gameplay unchanged: same difficulty, scores and Daily Challenge as v1.8.3
+- [Patch notes](release-notes/v1.9.0.md)
+
 ### v1.8.3
 - Clearer feedback: coins caught in quick succession add up in a single "+N", and bats are always drawn above effects and text
 - Bonus timers blink and play one soft sound in their last 2 seconds, and a short message shows when a bonus ends
@@ -129,6 +135,7 @@ Suggestions and bug reports are welcome on the Itch.io page or through GitHub is
 - Graphics: Kenney.nl (CC0)
 - Menu music: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
 - Gameplay music: "Enchanted Tiki 86" - cynicmusic.com (CC0)
+- Font: "Exo 2" - The Exo 2 Project Authors (SIL Open Font License 1.1)
 
 ## License
 The source code is released under the MIT License (see `LICENSE`). Graphics and music are third-party assets; full attributions are in `CREDITS.txt`.
