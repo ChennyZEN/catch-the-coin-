@@ -105,6 +105,7 @@ const el = {
   pause: $("screen-pause"),
   gameover: $("screen-gameover"),
   pauseBtn: $("btn-pause"),
+  dashBtn: $("btn-dash"), // [v1.9.2]
   soundBtn: $("btn-sound"),
   fxBtn: $("btn-biomefx"),
   resetBtn: $("btn-reset"),
@@ -139,7 +140,8 @@ const SCHEMA = 4; // [v1.7.0] versione dei dati salvati ([v1.7.1] 3: livello, mi
 const SKINS = [
   { id: "default", file: "Assets/player.png", need: 0 },
   { id: "green", file: "Assets/player_green.png", need: 500 },
-  { id: "pink", file: "Assets/player_pink.png", need: 1000 }
+  { id: "pink", file: "Assets/player_pink.png", need: 1000 },
+  { id: "neon", file: "Assets/player_neon.png", need: 2000 } // [v1.9.2] skin finale al neon
 ];
 
 // ---- CONFIGURAZIONE ----
@@ -244,6 +246,12 @@ const CONFIG = {
   practiceGap: 1.0, // secondi di respiro tra una ripetizione dell'ondata e la successiva
   practiceStageMax: 20, // stage più alto selezionabile
   timeCap: 99,
+  // [v1.9.2] Dash sperimentale: opzione spenta di default, solo Classic, Daily e Allenamento.
+  // Tempi in secondi di gioco (si fermano in pausa). Nessuna invulnerabilità: le collisioni
+  // valgono su tutto il percorso (a 240 passi/s lo scatto avanza di ~5 px per passo).
+  dashDist: 110, // px percorsi dallo scatto
+  dashTime: 0.09, // durata dello scatto
+  dashCooldown: 1.5, // recupero prima del prossimo scatto (dalla fine dello scatto)
 
   // ---- [v1.7.0] frenesia ----
   feverCoin: 0.05,
@@ -603,6 +611,26 @@ Object.assign(I18N.it, {
     "Allenamento (menu): scegli un'ondata e uno stage e ripetila con lo stesso seme. Perfect Dodge: un pipistrello che ti passa a 6 px o meno senza toccarti (solo scritta e suono, nessun punto in più)."
 });
 
+// [v1.9.2] Dash sperimentale, ambienti Fuoco e Ghiaccio, skin Neon
+Object.assign(I18N.en, {
+  dash: "DASH",
+  skin_neon: "Neon",
+  htp_dash:
+    "Dash (experimental, Settings): a quick sprint in the direction you're moving. Keys: W, Up arrow or X; on touch screens the DASH button. Classic, Daily and Practice only. No invincibility: bats still hit you during the dash. The ring at top left shows when it's ready.",
+  htp_biomes:
+    "Five zones in a loop: Cave, Night, Storm, Fire, Ice. Night limits your vision (everything glows). Storm brings wind gusts: watch the arrows. Fire and Ice only change the scenery. Biome effects can be turned off in Settings (always on in Daily).",
+  htp_skins: "Skins: unlock new looks with your total coins (500, 1000 and 2000) in Customize."
+});
+Object.assign(I18N.it, {
+  dash: "DASH",
+  skin_neon: "Neon",
+  htp_dash:
+    "Dash (sperimentale, Impostazioni): uno scatto rapido nella direzione in cui ti muovi. Tasti: W, freccia su o X; sui touch il pulsante DASH. Solo Classic, Giornaliera e Allenamento. Nessuna invulnerabilità: durante lo scatto i pipistrelli ti colpiscono. L'anello in alto a sinistra mostra quando è pronto.",
+  htp_biomes:
+    "Cinque zone in ciclo: Grotta, Notte, Tempesta, Fuoco, Ghiaccio. La Notte riduce la visuale (tutto brilla). La Tempesta porta raffiche di vento: guarda le frecce. Fuoco e Ghiaccio cambiano solo lo scenario. Gli effetti ambiente si disattivano nelle Impostazioni (sempre attivi nella Giornaliera).",
+  htp_skins: "Skin: sblocca nuovi look con le monete totali (500, 1000 e 2000) in Personalizza."
+});
+
 // ---- STATO ----
 let state = "menu"; // menu | skins | howto | stats | settings | progress | countdown | playing | paused | dying | gameover
 let mode = "classic";
@@ -691,6 +719,18 @@ let hudWarned = {}; // bonus per cui è già suonato l'avviso di scadenza (uno p
 // [v1.9.1] Allenamento: sessione isolata (mode "practice"), non è una delle MODES
 let practiceSeed = 0;
 let perfectRun = 0; // [v1.9.1] Perfect Dodge della partita (solo per il riscontro, non salvato)
+// [v1.9.2] Dash sperimentale: stato dello scatto (tempo di gioco, azzerato a ogni partita)
+const dash = {
+  t: 0, // secondi di scatto rimasti (> 0 = scatto in corso)
+  cd: 0, // secondi di recupero rimasti
+  dir: 1, // direzione dello scatto (-1 sinistra, 1 destra)
+  face: 1, // ultima direzione di movimento (se si scatta da fermi)
+  want: false, // richiesta arrivata dall'input, consumata al passo seguente
+  moved: false, // lo scatto ha mosso il personaggio in questo passo
+  count: 0 // scatti nella partita
+};
+let dashCooling = false;
+const BIOMES = 5; // [v1.9.2] Grotta, Notte, Tempesta, Fuoco, Ghiaccio
 const practice = {
   pattern: "wall", // ondata scelta (chiave di PATTERNS)
   stage: 2, // stage scelto (come lo vede il giocatore, da 1)
@@ -732,7 +772,8 @@ const settings = {
   vibrate: IS_TOUCH,
   welcomeDone: false, // benvenuto già visto (welcome.js)
   autoFullscreen: IS_TOUCH, // [v1.8.0] schermo intero al primo START (solo touch)
-  aids: true // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
+  aids: true, // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
+  dash: false // [v1.9.2] Dash sperimentale (spento di default)
 };
 let settingsRevision = null;
 try {
@@ -758,6 +799,7 @@ try {
     // [v1.8.0]
     if (typeof saved.autoFullscreen === "boolean") settings.autoFullscreen = saved.autoFullscreen;
     if (typeof saved.aids === "boolean") settings.aids = saved.aids;
+    if (typeof saved.dash === "boolean") settings.dash = saved.dash; // [v1.9.2]
   }
 } catch (e) {}
 soundOn = settings.sound;
@@ -1213,6 +1255,7 @@ const SFX = {
   },
   feverEnd: () => beep(330, 0.25, "triangle", 0.08),
   expire: () => beep(520, 0.09, "triangle", 0.05), // [v1.8.3] bonus in scadenza
+  dash: () => noiseBurst(0.12, 0.12, 2400), // [v1.9.2]
   wind: () => noiseBurst(1.1, 0.18, 600),
   shatter: () => {
     noiseBurst(0.35, 0.22, 2500);
@@ -1340,6 +1383,27 @@ const RAIN = Array.from({ length: 45 }, () => ({
   s: 500 + Math.random() * 300,
   l: 10 + Math.random() * 12
 }));
+// [v1.9.2] Fuoco: braci che salgono; Ghiaccio: neve che scende e ghiaccioli in alto
+const EMBERS = Array.from({ length: 34 }, () => ({
+  x: Math.random() * 480,
+  y: Math.random() * 640,
+  s: 40 + Math.random() * 70,
+  r: 1.5 + Math.random() * 2,
+  p: Math.random() * 6.28
+}));
+const SNOW = Array.from({ length: 40 }, () => ({
+  x: Math.random() * 480,
+  y: Math.random() * 640,
+  s: 35 + Math.random() * 45,
+  r: 1 + Math.random() * 2,
+  p: Math.random() * 6.28
+}));
+const ICICLES = Array.from({ length: 12 }, (_, i) => ({
+  x: i * 41 + Math.random() * 14,
+  w: 12 + Math.random() * 14,
+  h: 24 + Math.random() * 46
+}));
+let lavaGrad = null; // creato una volta sola
 
 // [audit] i gradienti non cambiano mai: si creano una volta sola invece che a ogni frame
 const THEME_GRADS = [];
@@ -1354,10 +1418,20 @@ function themeGradient(idx) {
     g.addColorStop(0, "#03045e");
     g.addColorStop(0.6, "#10002b");
     g.addColorStop(1, "#240046");
-  } else {
+  } else if (idx === 2) {
     g.addColorStop(0, "#1b1b2f");
     g.addColorStop(0.6, "#2d2a4a");
     g.addColorStop(1, "#3a3358");
+  } else if (idx === 3) {
+    // [v1.9.2] Fuoco: brace scura in alto, rosso-arancio verso il basso
+    g.addColorStop(0, "#1a0005");
+    g.addColorStop(0.55, "#3d0710");
+    g.addColorStop(1, "#6a1a08");
+  } else {
+    // [v1.9.2] Ghiaccio: blu notte in alto, azzurro freddo verso il basso
+    g.addColorStop(0, "#020b26");
+    g.addColorStop(0.6, "#0b2a4a");
+    g.addColorStop(1, "#1d4f6e");
   }
   THEME_GRADS[idx] = g;
   return g;
@@ -1394,7 +1468,7 @@ function drawTheme(idx, alpha) {
     ctx.beginPath();
     ctx.arc(412, 82, 26, 0, Math.PI * 2);
     ctx.fill();
-  } else {
+  } else if (idx === 2) {
     ctx.strokeStyle = "rgba(180, 200, 255, 0.35)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -1409,13 +1483,57 @@ function drawTheme(idx, alpha) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
       ctx.fillRect(0, 0, FIELD_W, FIELD_H);
     }
+  } else if (idx === 3) {
+    // [v1.9.2] Fuoco: bagliore di lava sul fondo e braci che salgono (solo scenario, nessuna regola)
+    if (!lavaGrad) {
+      lavaGrad = ctx.createLinearGradient(0, FIELD_H * 0.7, 0, FIELD_H);
+      lavaGrad.addColorStop(0, "rgba(255, 90, 20, 0)");
+      lavaGrad.addColorStop(1, "rgba(255, 110, 30, 0.28)");
+    }
+    ctx.fillStyle = lavaGrad;
+    ctx.fillRect(0, FIELD_H * 0.7, FIELD_W, FIELD_H * 0.3);
+    for (const e of EMBERS) {
+      const y = FIELD_H - ((FIELD_H - e.y + gameTime * e.s) % (FIELD_H + 20));
+      const x = e.x + (REDUCED ? 0 : Math.sin(gameTime * 1.3 + e.p) * 8);
+      ctx.globalAlpha = alpha * (0.35 + 0.45 * Math.abs(Math.sin(gameTime * 2 + e.p)));
+      ctx.fillStyle = e.r > 2.6 ? "#ffd166" : "#ff6b35";
+      ctx.fillRect(x, y, e.r, e.r);
+    }
+    ctx.globalAlpha = alpha;
+  } else {
+    // [v1.9.2] Ghiaccio: ghiaccioli in alto, neve che scende piano, brina sul fondo (solo scenario)
+    ctx.fillStyle = "rgba(200, 235, 255, 0.14)";
+    for (const s of ICICLES) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, 0);
+      ctx.lineTo(s.x + s.w, 0);
+      ctx.lineTo(s.x + s.w / 2, s.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#e8f7ff";
+    for (const f of SNOW) {
+      const y = (f.y + gameTime * f.s) % (FIELD_H + 10);
+      const x = f.x + (REDUCED ? 0 : Math.sin(gameTime * 0.8 + f.p) * 12);
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.fillRect(x, y, f.r, f.r);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(220, 245, 255, 0.07)";
+    ctx.fillRect(0, FIELD_H - 26, FIELD_W, 26);
   }
   if (neonOn()) drawNeonFloor(idx, alpha); // [v1.9.0]
   ctx.restore();
 }
 // [v1.9.0] pavimento al neon: griglia in prospettiva, ferma e molto tenue, nel quinto basso del campo.
 // Un colore per ambiente. Non si muove e resta sotto oggetti, segni a terra e personaggio.
-const NEON_FLOOR = ["rgba(247, 37, 133, ", "rgba(76, 201, 240, ", "rgba(157, 78, 221, "];
+const NEON_FLOOR = [
+  "rgba(247, 37, 133, ",
+  "rgba(76, 201, 240, ",
+  "rgba(157, 78, 221, ",
+  "rgba(255, 120, 40, ", // [v1.9.2] Fuoco
+  "rgba(160, 230, 255, " // [v1.9.2] Ghiaccio
+];
 function drawNeonFloor(idx, alpha) {
   const top = FIELD_H * 0.8;
   const col = NEON_FLOOR[idx] || NEON_FLOOR[0];
@@ -1684,6 +1802,7 @@ function resetGame() {
   rings = [];
   hudWarned = {}; // [v1.8.3]
   perfectRun = 0; // [v1.9.1]
+  resetDash(); // [v1.9.2]
 }
 function startGame() {
   mode = selectedMode;
@@ -1810,6 +1929,7 @@ function toggleSound() {
 }
 function clearMovement() {
   for (const key of Object.keys(keys)) delete keys[key];
+  dash.want = false; // [v1.9.2] una richiesta di scatto non sopravvive a pausa o perdita di focus
   targetX = null;
   player.vx = 0;
 }
@@ -2058,7 +2178,7 @@ function spawnWave() {
 function startStage() {
   useRng(100000 + stage);
   prevTheme = theme;
-  theme = stage % 3;
+  theme = stage % BIOMES; // [v1.9.2] 5 ambienti: Grotta, Notte, Tempesta, Fuoco, Ghiaccio, poi da capo
   themeFade = 0;
   codexSeen("biome_" + theme); // [v1.7.2]
   if (mode === "zen") {
@@ -2100,7 +2220,7 @@ function startPractice() {
   resetGame();
   stage = practice.stage - 1;
   coinsCaught = stage * CONFIG.stageSize; // stessa velocità e caduta dello stage in Classic
-  theme = prevTheme = stage % 3;
+  theme = prevTheme = stage % BIOMES;
   practice.clears = 0;
   practice.perfect = 0;
   practice.wave = 0;
@@ -2761,6 +2881,7 @@ function syncScreens() {
   };
   for (const key in map) map[key].classList.toggle("hidden", state !== key);
   el.pauseBtn.classList.toggle("hidden", state !== "playing");
+  el.dashBtn?.classList.toggle("hidden", state !== "playing" || !dashOn() || !IS_TOUCH); // [v1.9.2]
   // [v1.8.0] pulsante schermo intero nel menu, in pausa e a fine partita
   $("btn-fullscreen").classList.toggle(
     "hidden",
@@ -2801,8 +2922,11 @@ window.addEventListener("keydown", (e) => {
   if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   unlockAudio();
+  if (e.key === "ArrowUp" && state === "playing") e.preventDefault(); // [v1.9.2]
   keys[e.key] = true;
   if (e.repeat) return;
+  // [v1.9.2] Dash: W, freccia su o X (solo pressione nuova, non il tasto tenuto)
+  if (["w", "W", "ArrowUp", "x", "X"].includes(e.key)) requestDash();
   if ((e.key === " " || e.key === "Enter") && (state === "menu" || state === "gameover")) {
     SFX.click();
     startGame();
@@ -2846,10 +2970,99 @@ canvas.addEventListener("pointerdown", (e) => {
   if (state === "playing" || state === "countdown") setTargetFromPointer(e);
 });
 
+// [v1.9.2] pulsante DASH sui touch: reagisce al tocco (non al clic) e non sposta il personaggio
+el.dashBtn?.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  unlockAudio();
+  requestDash();
+});
 window.addEventListener("blur", pauseOnFocusLoss);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseOnFocusLoss();
 });
+
+// ---- [v1.9.2] DASH SPERIMENTALE ----
+// Scatto orizzontale controllabile. Opzione spenta di default; vale solo in Classic, Daily e
+// Allenamento. Nessuna invulnerabilità e nessun salto: il personaggio percorre la distanza a passi
+// di logica (240/s) e le collisioni sono controllate a ogni passo. Durata e recupero sono in tempo
+// di gioco (fermi in pausa). Un solo scatto per pressione: il tasto tenuto non ne genera altri.
+function dashMode() {
+  return mode === "classic" || mode === "daily" || mode === "practice";
+}
+function dashOn() {
+  return settings.dash && dashMode();
+}
+function dashReady() {
+  return dashOn() && dash.t <= 0 && dash.cd <= 0;
+}
+function requestDash() {
+  if (state === "playing" && dashOn()) dash.want = true;
+}
+function resetDash() {
+  dash.t = 0;
+  dash.cd = 0;
+  dash.dir = 1;
+  dash.face = 1;
+  dash.want = false;
+  dash.moved = false;
+  dash.count = 0;
+}
+// direzione dello scatto: tasti premuti, poi il dito/mouse, poi l'ultima direzione di movimento
+function dashDirection(keyDir) {
+  if (keyDir !== 0) return keyDir;
+  if (targetX !== null && Math.abs(targetX - player.x) > 4) return Math.sign(targetX - player.x);
+  return dash.face;
+}
+// un passo di scatto; restituisce true se lo scatto ha mosso il personaggio
+function updateDash(dt, keyDir) {
+  dash.moved = false;
+  if (dash.cd > 0) dash.cd = Math.max(0, dash.cd - dt);
+  if (dash.want) {
+    dash.want = false;
+    if (state === "playing" && dashReady()) {
+      dash.dir = dashDirection(keyDir);
+      dash.t = CONFIG.dashTime;
+      dash.count++;
+      SFX.dash();
+      vibrate(15);
+    }
+  }
+  if (dash.t <= 0) return false;
+  const used = Math.min(dt, dash.t);
+  dash.t -= dt;
+  player.x += dash.dir * (CONFIG.dashDist / CONFIG.dashTime) * used + windCur * dt;
+  let hitEdge = false;
+  if (player.x < 0) {
+    player.x = 0;
+    hitEdge = true;
+  } else if (player.x > FIELD_W - player.w) {
+    player.x = FIELD_W - player.w;
+    hitEdge = true;
+  }
+  if (hitEdge) dash.t = 0; // contro il bordo lo scatto finisce (il recupero parte comunque)
+  if (dash.t <= 0) {
+    dash.t = 0;
+    dash.cd = CONFIG.dashCooldown;
+    player.vx = hitEdge ? 0 : dash.dir * currentPlayerSpeed() * 0.5;
+    if (targetX !== null) targetX = player.x; // il dito fermo non riporta indietro il personaggio
+  }
+  dash.moved = true;
+  player.lean += (dash.dir * 0.3 - player.lean) * Math.min(1, dt * 20);
+  if (!lowFx && !REDUCED && Math.random() < dt * 90)
+    particles.push({
+      x: player.x + player.w / 2 - dash.dir * player.w * 0.4,
+      y: player.y + 6 + Math.random() * (player.h - 12),
+      vx: -dash.dir * 60,
+      vy: 0,
+      g: 0,
+      life: 0.22,
+      max: 0.22,
+      size: 3,
+      color: NEON.cyan
+    });
+  return true;
+}
 
 // ---- LOGICA ----
 function movePlayer(dt) {
@@ -2857,6 +3070,9 @@ function movePlayer(dt) {
   let dir = 0;
   if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dir -= 1;
   if (keys["ArrowRight"] || keys["d"] || keys["D"]) dir += 1;
+  if (dir !== 0) dash.face = dir; // [v1.9.2]
+  else if (Math.abs(player.vx) > 20) dash.face = Math.sign(player.vx);
+  if (updateDash(dt, dir)) return; // [v1.9.2] durante lo scatto il movimento normale è sospeso
 
   let desired = 0;
   if (dir !== 0) {
@@ -3114,6 +3330,9 @@ function update(dt) {
 
     // [v1.9.1] un passaggio durante l'invulnerabilità non conta come Perfect Dodge
     if (it.bad && invuln > 0) it.noPerfect = true;
+    // [v1.9.2] nemmeno un passaggio durante lo scatto (pipistrello all'altezza del personaggio)
+    if (it.bad && dash.moved && iBox.y < pBox.y + pBox.h && iBox.y + iBox.h > pBox.y)
+      it.noPerfect = true;
     // [v1.7.0] near-miss: misura la distanza minima mentre il pipistrello ti passa accanto
     if (it.bad && !it.grazed && invuln <= 0) {
       if (iBox.y < pBox.y + pBox.h && iBox.y + iBox.h > pBox.y) {
@@ -3571,6 +3790,16 @@ function hudIcons() {
       caption: slowTimer.toFixed(1),
       expiring: bonusExpiring("slow") // [v1.8.3]
     });
+  // [v1.9.2] Dash: anello pieno e scritta quando è pronto, anello che si riempie durante il recupero
+  if (dashOn()) {
+    const ready = dash.t <= 0 && dash.cd <= 0;
+    list.push({
+      kind: "dash",
+      color: ready ? NEON.cyan : "rgba(76, 201, 240, 0.45)",
+      frac: dash.t > 0 ? 0 : 1 - dash.cd / CONFIG.dashCooldown,
+      caption: ready ? t("dash") : dash.cd.toFixed(1)
+    });
+  }
   if (!soundOn) list.push({ kind: "muted", color: "rgba(255, 255, 255, 0.7)", frac: 0 });
   return list;
 }
@@ -3613,6 +3842,18 @@ function drawHudIcons() {
       ctx.font = uiFont(13);
       ctx.fillStyle = ic.color;
       ctx.fillText("x" + ic.mult, x, y + 5);
+    } else if (ic.kind === "dash") {
+      // [v1.9.2] doppia freccia ">>" nella direzione dell'ultimo movimento
+      ctx.strokeStyle = ic.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (const o of [-4, 3]) {
+        const d = dash.face;
+        ctx.moveTo(x + (o - 3) * d, y - 6);
+        ctx.lineTo(x + (o + 3) * d, y);
+        ctx.lineTo(x + (o - 3) * d, y + 6);
+      }
+      ctx.stroke();
     } else if (ic.kind === "muted") {
       // altoparlante barrato
       ctx.fillStyle = ic.color;
@@ -3706,6 +3947,8 @@ function drawScene() {
     const breathe = Math.sin(gameTime * 3) * 0.025;
     const sx = 1 - breathe * 0.5 - player.pop * 0.08;
     const sy = 1 + breathe + player.pop * 0.15;
+    const neonSkin = currentSkin().id === "neon"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
+    if (neonSkin) neonGlow(dash.t > 0 ? NEON.cyan : NEON.pink, 10);
     drawSpriteFx(
       skinImg(),
       player.x,
@@ -3717,6 +3960,7 @@ function drawScene() {
       sy,
       player.lean
     );
+    if (neonSkin) neonGlowOff();
   }
   if (!playerHidden && shield) {
     ctx.strokeStyle = "rgba(76, 201, 240, " + (0.6 + 0.4 * Math.sin(gameTime * 6)) + ")";
@@ -3997,6 +4241,12 @@ function draw() {
   if (inGame) drawScene();
   else drawTheme(0, 1); // sotto i menu (prima era lo sfondo CSS del canvas)
   ctx.restore();
+  // [v1.9.2] pulsante DASH: attenuato durante lo scatto e il recupero (cambia classe solo se serve)
+  const cooling = !(dash.t <= 0 && dash.cd <= 0);
+  if (el.dashBtn && cooling !== dashCooling) {
+    dashCooling = cooling;
+    el.dashBtn.classList.toggle("cooling", cooling);
+  }
   if (view.ox >= 1 || view.oy >= 1) {
     // bordo sottile del campo: i limiti del gioco restano chiari
     // [v1.9.0] linea al neon: più visibile, con bagliore verso l'esterno (fuori dal campo)

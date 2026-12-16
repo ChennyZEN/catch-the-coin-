@@ -3,6 +3,7 @@
   - al primo avvio 3 schede (saltabili), rivedibili da Come si gioca
   - durante la partita un breve suggerimento la prima volta che compare una cosa nuova
   - Codex: 21 schede che si sbloccano quando le incontri, 2 nuovi obiettivi
+    ([v1.9.2] 23 schede: zone Fuoco e Ghiaccio)
   Si carica DOPO game.js, progress.js e options.js e usa le variabili globali di game.js
   (stats, settings, state, toasts, IMG, CONFIG, ACH, I18N, t, onClick, $...).
   game.js lo chiama solo tramite extHook("welcome", ...): se questo file mancasse,
@@ -32,7 +33,9 @@ const CODEX = [
   { id: "wave_checker", group: "waves", hint: "wave" },
   { id: "biome_0", group: "biomes" },
   { id: "biome_1", group: "biomes", hint: true },
-  { id: "biome_2", group: "biomes", hint: true }
+  { id: "biome_2", group: "biomes", hint: true },
+  { id: "biome_3", group: "biomes" }, // [v1.9.2] Fuoco (solo scenario: nessun suggerimento)
+  { id: "biome_4", group: "biomes" } // [v1.9.2] Ghiaccio
 ];
 const CODEX_GROUPS = ["coins", "bats", "power", "mech", "waves", "biomes"];
 const CODEX_BY_ID = {};
@@ -60,6 +63,8 @@ function seedCodex() {
   if (stats.fevers > 0) add("fever");
   if (stats.bestStage >= 2) add("biome_1");
   if (stats.bestStage >= 3) add("biome_2");
+  // [v1.9.2] chi era già arrivato allo stage 4/5 ci passerà dal Fuoco e dal Ghiaccio: le schede
+  // si sbloccano quando li vede davvero (lo stage 4 e 5 erano Grotta e Notte fino alla v1.9.1)
 }
 
 // ---- SUGGERIMENTI DURANTE LA PARTITA ----
@@ -110,7 +115,7 @@ const WAVE_ICONS = {
   pincer: ["100001", "110001", "111001"],
   checker: ["101010", "010101", "101010"]
 };
-const BIOME_COLORS = ["#3c1361", "#0b1033", "#1b2a3a"];
+const BIOME_COLORS = ["#3c1361", "#0b1033", "#1b2a3a", "#4a0d0d", "#0b2a4a"]; // [v1.9.2] + Fuoco, Ghiaccio
 function drawCodexIcon(canvasEl, id, unlocked) {
   const c = iconCtx(canvasEl);
   if (!c) return;
@@ -215,6 +220,28 @@ function drawCodexIcon(canvasEl, id, unlocked) {
       c.fillRect(s * 0.25, s * 0.25, 2, 2);
       c.fillRect(s * 0.3, s * 0.65, 2, 2);
       c.fillRect(s * 0.72, s * 0.72, 2, 2);
+    } else if (b === 3) {
+      c.fillStyle = "#ff6b35"; // [v1.9.2] fiamma
+      c.beginPath();
+      c.moveTo(s * 0.5, s * 0.18);
+      c.quadraticCurveTo(s * 0.78, s * 0.5, s * 0.66, s * 0.78);
+      c.lineTo(s * 0.34, s * 0.78);
+      c.quadraticCurveTo(s * 0.22, s * 0.5, s * 0.5, s * 0.18);
+      c.fill();
+      c.fillStyle = "#ffd166";
+      c.beginPath();
+      c.arc(s * 0.5, s * 0.64, s * 0.1, 0, Math.PI * 2);
+      c.fill();
+    } else if (b === 4) {
+      c.strokeStyle = "#e8f7ff"; // [v1.9.2] fiocco di neve
+      c.lineWidth = 2;
+      c.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI) / 3;
+        c.moveTo(s * 0.5 - Math.cos(a) * s * 0.28, s * 0.5 - Math.sin(a) * s * 0.28);
+        c.lineTo(s * 0.5 + Math.cos(a) * s * 0.28, s * 0.5 + Math.sin(a) * s * 0.28);
+      }
+      c.stroke();
     } else {
       c.strokeStyle = "#9ecbff"; // pioggia
       c.lineWidth = 2;
@@ -466,6 +493,10 @@ Object.assign(I18N.en, {
   cxd_biome_1: "You only see what's near your light. Always on in the Daily.",
   cx_biome_2: "Storm",
   cxd_biome_2: "Wind gusts push you around. Always on in the Daily.",
+  cx_biome_3: "Fire", // [v1.9.2]
+  cxd_biome_3: "Lava glow and rising embers. Scenery only: no special rules.",
+  cx_biome_4: "Ice",
+  cxd_biome_4: "Snow and icicles before the loop starts again from the Cave. Scenery only.",
   hint_gold: "Golden coin: worth 5 points!",
   hint_zig: "Zig-zag bat: watch its path!",
   hint_fast: 'Fast bat: dodge when you see "!"',
@@ -556,6 +587,10 @@ Object.assign(I18N.it, {
   cxd_biome_1: "Vedi solo quello che è vicino alla tua luce. Sempre attiva nella Giornaliera.",
   cx_biome_2: "Tempesta",
   cxd_biome_2: "Raffiche di vento ti spingono. Sempre attiva nella Giornaliera.",
+  cx_biome_3: "Fuoco", // [v1.9.2]
+  cxd_biome_3: "Bagliore di lava e braci che salgono. Solo scenario: nessuna regola speciale.",
+  cx_biome_4: "Ghiaccio",
+  cxd_biome_4: "Neve e ghiaccioli prima che il ciclo riparta dalla Grotta. Solo scenario.",
   hint_gold: "Moneta d'oro: vale 5 punti!",
   hint_zig: "Pipistrello zig-zag: segui il percorso!",
   hint_fast: 'Pipistrello veloce: schiva al "!"',

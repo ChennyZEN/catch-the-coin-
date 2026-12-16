@@ -1109,3 +1109,36 @@ body.hc .btn-primary {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- v1.9.2 ---- */
+/* Pulsante DASH sui touch (Dash sperimentale): a destra, sopra la fascia del personaggio,
+   così il dito che trascina in basso non lo tocca. Attenuato durante scatto e recupero. */
+#btn-dash {
+  position: absolute;
+  right: calc(var(--u) * 2.5);
+  bottom: calc(var(--u) * 26);
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 15);
+  font-family: var(--font);
+  font-size: calc(var(--u) * 3.2);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e9fbff;
+  background: rgba(10, 2, 30, 0.6);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: var(--glow-cyan);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.12s;
+}
+#btn-dash.cooling {
+  opacity: 0.35;
+  box-shadow: none;
+}
+body.fx-low #btn-dash,
+body.hc #btn-dash {
+  box-shadow: none;
+}

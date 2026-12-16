@@ -12,7 +12,7 @@ foreach ($f in "index.html","style.css","game.js","progress.js","options.js","we
 }
 if ((Get-ChildItem -Directory).Name -ccontains "Assets") { Ok "cartella Assets" } else { Bad "cartella Assets non trovata (attenzione alla A maiuscola)" }
 $assetNames = if ((Get-ChildItem -Directory).Name -ccontains "Assets") { (Get-ChildItem Assets -File).Name } else { @() }
-foreach ($f in "player.png","player_green.png","player_pink.png","coin.png","bat.png","music_menu.mp3","music_game.mp3","music_game2.mp3","icon-192.png","icon-512.png","icon-maskable-512.png","exo2.woff2") {
+foreach ($f in "player.png","player_green.png","player_pink.png","player_neon.png","coin.png","bat.png","music_menu.mp3","music_game.mp3","music_game2.mp3","icon-192.png","icon-512.png","icon-maskable-512.png","exo2.woff2") {
   if ($assetNames -ccontains $f) { Ok "Assets/$f" } else { Bad "manca Assets/$f" }
 }
 

@@ -3,6 +3,7 @@ Credits
 
 GRAPHICS
 Kenney.nl - Platformer Art Pixel pack (CC0 / Public Domain)
+"Neon" skin: recolour of the Kenney player sprite by ChennyZEN
 
 MUSIC - MAIN MENU
 "Crystal Cave (song18)"
