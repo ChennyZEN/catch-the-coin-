@@ -1349,6 +1349,196 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
   check("Menu: titolo senza rimbalzo, la moneta continua a girare", still && spin, JSON.stringify({ still, spin }));
 }
 
+// ---- [v1.9.2] Dash sperimentale, ambienti Fuoco e Ghiaccio, skin Neon, START sotto il titolo ----
+function dashGame(opts, m) {
+  const h = loadGame({ ctcSettings: JSON.stringify(Object.assign({ welcomeDone: true }, opts || {})) });
+  vm.runInContext(`selectMode(${JSON.stringify(m || "classic")}); startGame(); countdown = 0; update(STEP);
+    items = []; spawnTimer = -1e9; windTimer = 1e9; player.x = 100; player.vx = 0; targetX = null;`, h.ctx);
+  return h;
+}
+const key = (h, k, repeat) => h.ctx.emit("keydown", { key: k, repeat: !!repeat, target: { tagName: "BODY" }, preventDefault() {} });
+const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" } });
+{
+  // Spento di default: nessuno scatto, nessuna icona, nessun pulsante
+  const h = dashGame();
+  key(h, "x");
+  const r = vm.runInContext(`(() => { const x0 = player.x; for (let i = 0; i < 60; i++) update(STEP);
+    return { def: settings.dash, x: player.x === x0, count: dash.count, icon: hudIcons().some((i) => i.kind === "dash"),
+      btn: $("btn-dash").classList.contains("hidden") }; })()`, h.ctx);
+  const on = ["classic", "daily", "time", "zen"].map((m) => {
+    const g = dashGame({ dash: true }, m);
+    return vm.runInContext("dashOn()", g.ctx);
+  });
+  check("Dash: spento di default; con l'opzione attivo solo in Classic e Daily (non Time Attack e Zen)",
+    r.def === false && r.x && r.count === 0 && !r.icon && on.join() === "true,true,false,false",
+    JSON.stringify(r) + " modalità=" + on.join());
+}
+{
+  // Distanza, durata, direzione e recupero in tempo di gioco; tasto tenuto non ripete
+  const h = dashGame({ dash: true });
+  keyUp(h, "x");
+  key(h, "ArrowRight"); // tiene destra: direzione dello scatto
+  vm.runInContext("player.x = 100; player.vx = 0;", h.ctx);
+  keyUp(h, "ArrowRight");
+  vm.runInContext("dash.face = 1; player.vx = 0;", h.ctx);
+  key(h, "x");
+  const r = vm.runInContext(`(() => {
+    const x0 = player.x; let steps = 0;
+    update(STEP);
+    while (dash.t > 0 && steps < 1000) { update(STEP); steps++; }
+    const dist = player.x - x0, cd = dash.cd, dur = (steps + 1) * STEP;
+    return { dist, cd, dur, count: dash.count };
+  })()`, h.ctx);
+  key(h, "x", true); // ripetizione automatica del tasto tenuto
+  key(h, "x"); // nuova pressione durante il recupero
+  const r2 = vm.runInContext(`(() => { for (let i = 0; i < 10; i++) update(STEP); const c1 = dash.count;
+    for (let i = 0; i < Math.ceil(CONFIG.dashCooldown / STEP); i++) update(STEP);
+    return { c1, ready: dashReady() }; })()`, h.ctx);
+  key(h, "w");
+  const c2 = vm.runInContext("update(STEP); dash.count", h.ctx);
+  check("Dash: 110 px in 0,09 s di gioco, poi 1,5 s di recupero; tasto tenuto e pressioni durante il recupero ignorati",
+    Math.abs(r.dist - 110) < 6 && Math.abs(r.dur - 0.09) < 0.01 && Math.abs(r.cd - 1.5) < 1e-6 && r.count === 1 &&
+      r2.c1 === 1 && r2.ready && c2 === 2,
+    JSON.stringify({ ...r, ...r2, c2 }));
+}
+{
+  // Contro il bordo: si ferma al bordo, nessuna uscita dal campo
+  const h = dashGame({ dash: true });
+  const r = vm.runInContext(`(() => {
+    player.x = FIELD_W - player.w - 20; dash.face = 1; requestDash();
+    let maxX = 0; for (let i = 0; i < 120; i++) { update(STEP); maxX = Math.max(maxX, player.x); }
+    const right = maxX;
+    dash.cd = 0; player.x = 15; dash.face = -1; player.vx = 0; requestDash();
+    let minX = 1e9; for (let i = 0; i < 120; i++) { update(STEP); minX = Math.min(minX, player.x); }
+    return { right, lim: FIELD_W - player.w, minX, cd: dash.cd > 0 };
+  })()`, h.ctx);
+  check("Dash: contro il bordo si ferma dentro il campo (destra e sinistra)",
+    r.right <= r.lim + 1e-9 && r.minX >= 0 && r.cd, JSON.stringify(r));
+}
+{
+  // Attraverso un ostacolo: nessun salto, nessuna invulnerabilità
+  const h = dashGame({ dash: true });
+  const r = vm.runInContext(`(() => {
+    player.x = 100; dash.face = 1;
+    const bat = makeItem(100 + player.w + 30, "bat"); bat.y = player.y + 5; bat.delay = 0; bat.speedMul = 0; items.push(bat);
+    requestDash();
+    for (let i = 0; i < 60 && state === "playing"; i++) update(STEP);
+    return { state, x: player.x };
+  })()`, h.ctx);
+  check("Dash: attraversare un pipistrello fa perdere (collisioni su tutto il percorso)", r.state === "dying", JSON.stringify(r));
+}
+{
+  // Pausa e perdita di focus durante il recupero: il recupero si ferma, la richiesta non sopravvive
+  const h = dashGame({ dash: true });
+  const r = vm.runInContext(`(() => {
+    requestDash(); for (let i = 0; i < 40; i++) update(STEP);
+    const cd0 = dash.cd;
+    togglePause();
+    requestDash(); // in pausa: ignorato
+    for (let i = 0; i < 2000; i++) update(STEP);
+    const cd1 = dash.cd, pausedWant = dash.want;
+    togglePause(); countdown = 0; update(STEP); state = "playing";
+    dash.want = true; pauseOnFocusLoss();
+    return { cd0, cd1, pausedWant, wantAfterBlur: dash.want, st: state };
+  })()`, h.ctx);
+  check("Dash: in pausa il recupero non scorre e la richiesta è ignorata; la perdita di focus la annulla",
+    r.cd0 > 0 && r.cd1 === r.cd0 && r.pausedWant === false && r.wantAfterBlur === false && r.st === "paused", JSON.stringify(r));
+}
+{
+  // Perfect Dodge escluso durante lo scatto
+  const h = dashGame({ dash: true });
+  const r = vm.runInContext(`(() => {
+    player.x = 100; dash.face = 1;
+    const bat = makeItem(100 + player.w + 115, "bat"); bat.y = player.y - 2; bat.delay = 0; bat.speedMul = 0; items.push(bat);
+    requestDash();
+    for (let i = 0; i < 25; i++) update(STEP);
+    return { noPerfect: !!bat.noPerfect, state };
+  })()`, h.ctx);
+  check("Dash: un pipistrello all'altezza del personaggio durante lo scatto non può dare Perfect Dodge",
+    r.noPerfect && r.state === "playing", JSON.stringify(r));
+}
+{
+  // Daily con Dash: stessi risultati a 30, 60 e 144 Hz con scatti a tempi di gioco fissi
+  const run = (hz) => {
+    const h = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true, dash: true }) });
+    let s = 99;
+    const m = Object.create(Math);
+    m.random = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 4294967296; };
+    h.ctx.Math = m;
+    vm.runInContext("Math = globalThis.Math", h.ctx);
+    return vm.runInContext(`(() => {
+      selectMode("daily"); dailyKey = "2026-12-16"; startGame(); dailyKey = "2026-12-16"; dailySeed = hashString("ctc-" + dailyKey);
+      const frame = 1 / ${hz}; let acc = 0, next = 2, flip = 1;
+      while ((state === "countdown" || state === "playing") && runTime < 40) {
+        acc += frame;
+        while (acc >= STEP) {
+          acc -= STEP;
+          if (state === "playing") {
+            if (runTime >= next) { dash.face = flip; flip = -flip; requestDash(); next += 2.5; }
+            let best = 0, bestD = -1;
+            for (let k = 0; k < 8; k++) { const cx = 30 + k * 60; let d = 1e9;
+              for (const it of items) if (it.bad && it.y > player.y - 260 && it.y < player.y + 40) d = Math.min(d, Math.abs(it.x + it.size / 2 - cx));
+              if (d > bestD) { bestD = d; best = cx; } }
+            targetX = best - player.w / 2;
+          }
+          update(STEP);
+        }
+      }
+      return [state, runTime.toFixed(4), score, run.coins, dash.count, player.x.toFixed(3)].join("/");
+    })()`, h.ctx);
+  };
+  const r = [30, 60, 144].map(run);
+  check("Dash nella Daily: stessa partita a 30, 60 e 144 Hz", r[0] === r[1] && r[1] === r[2] && Number(r[0].split("/")[4]) > 0, r.join("  "));
+}
+{
+  // Cinque ambienti: Grotta, Notte, Tempesta, Fuoco, Ghiaccio, poi da capo; vento e buio solo dove serve
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    selectMode("classic"); startGame(); countdown = 0; update(STEP);
+    const seq = [], wind = [], night = [];
+    for (let s = 1; s <= 11; s++) {
+      stage = s; startStage(); seq.push(theme); themeFade = 1;
+      wind.push(biomeActive() && theme === 2 ? 1 : 0);
+      for (let i = 0; i < 480; i++) updateEffects(STEP);
+      night.push(nightAmt > 0.5 ? 1 : 0);
+    }
+    setPractice("checker", 9, 1); startPractice();
+    return { seq: "0" + seq.join(""), wind: wind.join(""), night: night.join(""), practice: theme, codex: stats.codex.biome_3 && stats.codex.biome_4 };
+  })()`, h.ctx);
+  check("Ambienti: ciclo Grotta-Notte-Tempesta-Fuoco-Ghiaccio e ritorno alla Grotta dopo lo stage 5",
+    r.seq === "012340123401" && r.wind === "01000010000" && r.night === "10000100001" && r.practice === 3 && r.codex,
+    JSON.stringify(r));
+  const drawn = vm.runInContext(`(() => { let ok = true; for (let i = 0; i < 5; i++) { try { drawTheme(i, 1); } catch (e) { ok = false; } } return ok; })()`, h.ctx);
+  const w = vm.runInContext(`[CODEX.length, CODEX.some((e) => e.id === "biome_3"), CODEX.some((e) => e.id === "biome_4"),
+    ["en", "it"].every((l) => { lang = l; return !t("cx_biome_3").startsWith("cx_") && !t("cx_biome_4").startsWith("cx_"); })]`, h.ctx);
+  check("Ambienti: Fuoco e Ghiaccio disegnati senza errori, schede Codex e testi EN/IT", drawn && w[0] === 23 && w[1] && w[2] && w[3], JSON.stringify({ drawn, w }));
+}
+{
+  // Skin Neon a 2000 monete: file, cache PWA, avviso allo sblocco
+  const root = path.join(__dirname, "..");
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const s = SKINS.find((k) => k.id === "neon");
+    selectMode("classic"); startGame();
+    stats.coins = 1999; checkSkinUnlocks(); const before = !!stats.skinSeen.neon;
+    stats.coins = 2000; checkSkinUnlocks();
+    return { need: s && s.need, file: s && s.file, before, after: !!stats.skinSeen.neon, toast: toasts.some((x) => x.text.includes("Neon")) };
+  })()`, h.ctx);
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const file = fs.existsSync(path.join(root, "Assets", "player_neon.png"));
+  check("Skin Neon: sblocco a 2000 monete con avviso, file presente e nella cache PWA",
+    r.need === 2000 && r.file === "Assets/player_neon.png" && !r.before && r.after && r.toast && file && sw.includes('"Assets/player_neon.png"'),
+    JSON.stringify({ ...r, png: file }));
+}
+{
+  // START subito sotto il titolo, poi record, progressi e modalità
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const menu = html.slice(html.indexOf('id="screen-menu"'), html.indexOf("<!-- PRACTICE"));
+  const order = ["<h1>", 'id="btn-start"', 'id="menu-record"', 'id="btn-progress"', 'class="modes"', 'class="menu-grid"'].map((k) => menu.indexOf(k));
+  check("Menu: START subito sotto il titolo, record/progressi/modalità sotto", order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])) &&
+    /<\/h1>\s*(<!--[^>]*-->\s*)?<button id="btn-start"/.test(menu), order.join(","));
+}
+
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {

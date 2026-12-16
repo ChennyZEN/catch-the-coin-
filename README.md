@@ -20,6 +20,13 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.9.2
+- Experimental Dash (off by default, Settings > Graphics & accessibility): a quick 110 px sprint with a 1.5 s cooldown in Classic, Daily and Practice. Keys W, Up arrow or X; DASH button on touch screens. No invincibility
+- Two new zones after the Storm: Fire and Ice (scenery only). The loop now restarts from the Cave after stage 5
+- New final skin "Neon", unlocked at 2000 total coins
+- START now sits right under the title in the main menu
+- [Patch notes](release-notes/v1.9.2.md)
+
 ### v1.9.1
 - Practice: pick any wave and stage from the menu and repeat it with the same seed, with a quick exit; records, XP, missions, achievements, Codex and Daily are not affected
 - Perfect Dodge: a bat that passes within 6 px of your hitbox without touching you gets its own message and sound, in every mode (same points as a near-miss, none in Practice)

@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.9.1";
+const VERSION = "1.9.2";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -14,6 +14,7 @@ const ASSETS = [
   "Assets/player.png",
   "Assets/player_green.png",
   "Assets/player_pink.png",
+  "Assets/player_neon.png", // [v1.9.2]
   "Assets/coin.png",
   "Assets/bat.png",
   "Assets/music_menu.mp3",
