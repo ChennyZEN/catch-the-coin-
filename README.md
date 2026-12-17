@@ -20,6 +20,13 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 
 ## Version history 
 
+### v1.9.3
+- Progression: a "Next goals" section in Progress shows your next skin, your next title, achievements and Codex, each with a progress bar; the end-of-run summary shows your closest next goal
+- Level titles (cosmetic): Rookie, Collector, Coin hunter, Dodger, Acrobat, Legend, Champion, Coin master. They come from your level, so nothing new is saved
+- New skin "Rainbow", unlocked at 3000 total coins: it changes colour every second through the game's palette
+- New Social page in Settings with a link to the author's Instagram (@fknclemmy)
+- [Patch notes](release-notes/v1.9.3.md)
+
 ### v1.9.2
 - Experimental Dash (off by default, Settings > Graphics & accessibility): a quick 110 px sprint with a 1.5 s cooldown in Classic, Daily and Practice. Keys W, Up arrow or X; DASH button on touch screens. No invincibility
 - Two new zones after the Storm: Fire and Ice (scenery only). The loop now restarts from the Cave after stage 5

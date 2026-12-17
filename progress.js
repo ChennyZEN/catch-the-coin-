@@ -1,5 +1,5 @@
 /*
-  Catch the Coin - [v1.7.1] "Il tuo progresso"
+  Catch the Coin - [v1.7.1] "Il tuo progresso" ([v1.9.3] titoli e prossimi traguardi)
   Livello e XP, 3 missioni giornaliere con serie, storico delle ultime 20 partite,
   10 nuovi obiettivi. Si carica DOPO game.js e usa le sue variabili globali
   (stats, run, mode, score, stage, runTime, dailyKey, newRecord, ACH, I18N, t, addRow...).
@@ -18,8 +18,60 @@ const PROGRESS_CONFIG = {
   grazesPerXp: 2, // 1 XP ogni 2 sfiori
   zenMult: 0.5, // in Zen monete e oro valgono metà
   missionXp: { easy: 30, medium: 50, hard: 80 },
-  historySize: 20
+  historySize: 20,
+  // [v1.9.3] Progressione: titoli e prossimi traguardi. false = spenti (si torna alla v1.9.2
+  // senza toccare i dati: i titoli non si salvano, si ricavano dal livello)
+  rewards: true
 };
+
+// ---- [v1.9.3] TITOLI (ricompensa cosmetica del livello) ----
+// Si ricavano dal livello, quindi non si salvano: niente doppioni, niente migrazione,
+// stessi titoli dopo import, su più schede e tornando alla versione precedente.
+const TITLES = [
+  { id: "rookie", lv: 1 },
+  { id: "collector", lv: 5 },
+  { id: "hunter", lv: 10 },
+  { id: "dodger", lv: 15 },
+  { id: "acrobat", lv: 20 },
+  { id: "legend", lv: 25 },
+  { id: "champion", lv: 35 },
+  { id: "master", lv: 50 }
+];
+function titleAt(level) {
+  let cur = TITLES[0];
+  for (const ti of TITLES) if (level >= ti.lv) cur = ti;
+  return cur;
+}
+function nextTitle(level) {
+  return TITLES.find((ti) => ti.lv > level) || null;
+}
+// prossimi traguardi, dai dati già salvati (monete totali, livello, obiettivi, Codex)
+function nextGoals() {
+  const goals = [];
+  const skin = SKINS.find((s) => s.need > 0 && stats.coins < s.need);
+  goals.push(
+    skin
+      ? { key: "skin", name: t("skin_" + skin.id), have: stats.coins, need: skin.need }
+      : { key: "skin", done: true }
+  );
+  const level = progressLevel();
+  const nt = nextTitle(level);
+  goals.push(
+    nt
+      ? { key: "title", name: t("title_" + nt.id), have: level, need: nt.lv }
+      : { key: "title", done: true }
+  );
+  const achDone = ACH.filter((a) => stats.ach[a.id]).length;
+  goals.push({ key: "ach", have: achDone, need: ACH.length, done: achDone >= ACH.length });
+  if (typeof CODEX !== "undefined" && typeof codexCount === "function") {
+    const seen = codexCount();
+    goals.push({ key: "codex", have: seen, need: CODEX.length, done: seen >= CODEX.length });
+  }
+  return goals;
+}
+function goalLabel(g) {
+  return g.name ? t("goal_" + g.key).replace("{name}", g.name) : t("goal_" + g.key);
+}
 
 // Parametro di prova: ?test&day=2026-12-01 simula un altro giorno (solo per le missioni)
 // [audit] attivo solo insieme a ?test, così i giocatori non vedono le missioni di altri giorni
@@ -180,6 +232,9 @@ function progressFinish() {
   stats.history.length = Math.min(stats.history.length, PROGRESS_CONFIG.historySize);
 
   lastProgress = { xp, before, after, completed, allDone };
+  // [v1.9.3] nuovo titolo: solo quando il livello supera una soglia in questa partita
+  if (PROGRESS_CONFIG.rewards && titleAt(after).lv > titleAt(before).lv)
+    lastProgress.title = titleAt(after).id;
   return { levelUp: after > before };
 }
 function progressGameOverLines(lines) {
@@ -190,6 +245,13 @@ function progressGameOverLines(lines) {
   if (p.completed.length)
     lines.push(t("mission_done") + ": " + p.completed.map(missionText).join(", "));
   if (p.allDone) lines.push(t("missions_all_done").replace("{n}", stats.missionStreak));
+  if (!PROGRESS_CONFIG.rewards) return;
+  // [v1.9.3] nuovo titolo e prossimo traguardo (il più vicino tra skin e titolo)
+  if (p.title) lines.push(t("new_title").replace("{name}", t("title_" + p.title)));
+  const next = nextGoals()
+    .filter((g) => (g.key === "skin" || g.key === "title") && !g.done)
+    .sort((a, b) => b.have / b.need - a.have / a.need)[0];
+  if (next) lines.push(t("next_goal") + ": " + goalLabel(next) + " " + next.have + "/" + next.need);
 }
 
 // ---- MENU: livello e barra XP ----
@@ -226,7 +288,10 @@ function progressRender() {
   const info = levelInfo(stats.xp);
   addRow(
     box,
-    t("level") + " " + info.level,
+    t("level") +
+      " " +
+      info.level +
+      (PROGRESS_CONFIG.rewards ? " · " + t("title_" + titleAt(info.level).id) : ""),
     info.max ? t("max_level") : info.into + " / " + info.need + " XP"
   );
   const bar = document.createElement("div");
@@ -236,6 +301,27 @@ function progressRender() {
   bar.appendChild(fill);
   box.appendChild(bar);
   addRow(box, t("total_xp"), stats.xp);
+
+  // [v1.9.3] prossimi traguardi con la loro barra
+  if (PROGRESS_CONFIG.rewards) {
+    addRow(box, t("next_goals"), undefined, "section");
+    for (const g of nextGoals()) {
+      const pct = g.done ? 100 : Math.floor((Math.min(g.have, g.need) / g.need) * 100);
+      const all = g.need === undefined; // skin o titoli finiti
+      addRow(
+        box,
+        (g.done ? "✓ " : "· ") + (all ? t("goal_all_" + g.key) : goalLabel(g)),
+        all ? undefined : g.have + " / " + g.need,
+        g.done ? "" : "locked"
+      );
+      const gb = document.createElement("div");
+      gb.className = "xp-bar goal-bar";
+      const gf = document.createElement("span");
+      gf.style.width = pct + "%";
+      gb.appendChild(gf);
+      box.appendChild(gb);
+    }
+  }
 
   // missioni del giorno
   const ms = currentMissions(day);
@@ -435,7 +521,25 @@ Object.assign(I18N.en, {
   ach_stage_6: "The abyss",
   achd_stage_6: "Reach stage 6 in one run (not Zen).",
   ach_hour_1: "Coin hour",
-  achd_hour_1: "Play for 1 hour in total."
+  achd_hour_1: "Play for 1 hour in total.",
+  // [v1.9.3] Progressione
+  next_goals: "Next goals",
+  next_goal: "Next",
+  new_title: "New title: {name}",
+  goal_skin: "Skin {name} (total coins)",
+  goal_title: "Title {name} (level)",
+  goal_ach: "Achievements",
+  goal_codex: "Codex",
+  goal_all_skin: "All skins unlocked",
+  goal_all_title: "All titles earned",
+  title_rookie: "Rookie",
+  title_collector: "Collector",
+  title_hunter: "Coin hunter",
+  title_dodger: "Dodger",
+  title_acrobat: "Acrobat",
+  title_legend: "Legend",
+  title_champion: "Champion",
+  title_master: "Coin master"
 });
 Object.assign(I18N.it, {
   progress: "PROGRESSI",
@@ -492,7 +596,25 @@ Object.assign(I18N.it, {
   ach_stage_6: "L'abisso",
   achd_stage_6: "Arriva allo stage 6 in una partita (non Zen).",
   ach_hour_1: "Un'ora di monete",
-  achd_hour_1: "Gioca 1 ora in totale."
+  achd_hour_1: "Gioca 1 ora in totale.",
+  // [v1.9.3] Progressione
+  next_goals: "Prossimi traguardi",
+  next_goal: "Prossimo",
+  new_title: "Nuovo titolo: {name}",
+  goal_skin: "Skin {name} (monete totali)",
+  goal_title: "Titolo {name} (livello)",
+  goal_ach: "Obiettivi",
+  goal_codex: "Codex",
+  goal_all_skin: "Tutte le skin sbloccate",
+  goal_all_title: "Tutti i titoli ottenuti",
+  title_rookie: "Novizio",
+  title_collector: "Raccoglitore",
+  title_hunter: "Cacciatore di monete",
+  title_dodger: "Schivatore",
+  title_acrobat: "Acrobata",
+  title_legend: "Leggenda",
+  title_champion: "Campione",
+  title_master: "Maestro delle monete"
 });
 
 // ---- COLLEGAMENTO CON game.js ----
@@ -500,7 +622,9 @@ window.CTC_PROGRESS = {
   finish: progressFinish,
   gameOverLines: progressGameOverLines,
   menu: progressMenu,
-  render: progressRender
+  render: progressRender,
+  goals: nextGoals, // [v1.9.3]
+  title: (level) => titleAt(level).id // [v1.9.3]
 };
 onClick("btn-copy", copyHistory);
 applyLang(); // ritraduce i pulsanti nuovi e aggiorna il livello nel menu

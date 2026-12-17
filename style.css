@@ -1142,3 +1142,50 @@ body.fx-low #btn-dash,
 body.hc #btn-dash {
   box-shadow: none;
 }
+
+/* ---- v1.9.3 ---- */
+/* Skin Rainbow: anteprima a striscia (7 fotogrammi), un colore al secondo */
+.skin-rainbow {
+  display: block;
+  flex: none;
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  background: url("Assets/player_rainbow.png") 0 0 / 700% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: rainbow 7s steps(7) infinite;
+}
+@keyframes rainbow {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 116.667%;
+  }
+}
+.skin-card.selected .skin-rainbow {
+  animation:
+    rainbow 7s steps(7) infinite,
+    bounce 1.6s ease-in-out infinite;
+}
+.skin-card:not(.locked):hover .skin-rainbow {
+  animation:
+    rainbow 7s steps(7) infinite,
+    bounce 0.8s ease-in-out infinite;
+}
+.skin-card.locked .skin-rainbow {
+  filter: grayscale(1) brightness(0.6);
+  animation: none;
+}
+/* Progressi: barra sotto ogni "prossimo traguardo" */
+.goal-bar {
+  flex: none;
+  width: 100%;
+  height: calc(var(--u) * 1.2);
+}
+/* Social: il link a Instagram ha l'aspetto di un pulsante */
+a.link-btn {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}

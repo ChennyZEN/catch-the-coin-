@@ -1539,6 +1539,206 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
     /<\/h1>\s*(<!--[^>]*-->\s*)?<button id="btn-start"/.test(menu), order.join(","));
 }
 
+// ---- [v1.9.3] Progressione: titoli, prossimi traguardi, skin Rainbow, link Instagram ----
+{
+  // Skin Rainbow a 3000 monete: striscia di 7 colori, file nella cache PWA e nei controlli di rilascio
+  const root = path.join(__dirname, "..");
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const s = SKINS.find((k) => k.id === "rainbow");
+    selectMode("classic"); startGame();
+    stats.coins = 2999; checkSkinUnlocks(); const before = !!stats.skinSeen.rainbow;
+    stats.coins = 3000; checkSkinUnlocks(); checkSkinUnlocks(); stats.coins = 3500; checkSkinUnlocks();
+    return { need: s && s.need, frames: s && s.frames, pal: RAINBOW.length, before, after: !!stats.skinSeen.rainbow,
+      toasts: toasts.filter((x) => x.text.includes("Rainbow")).length, run: runSkins.filter((x) => x === "rainbow").length,
+      names: ["en", "it"].every((l) => { lang = l; return t("skin_rainbow") === "Rainbow" && t("htp_skins").includes("3000"); }) };
+  })()`, h.ctx);
+  const png = fs.readFileSync(path.join(root, "Assets", "player_rainbow.png"));
+  const w = png.readUInt32BE(16), ht = png.readUInt32BE(20);
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const ps = fs.readFileSync(path.join(root, "tools", "check.ps1"), "utf8");
+  const yml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  check("Skin Rainbow: sblocco a 3000 monete con un solo avviso, 7 colori, file nella cache PWA e nei controlli",
+    r.need === 3000 && r.frames === 7 && r.pal === 7 && !r.before && r.after && r.toasts === 1 && r.run === 1 && r.names &&
+      w === 7 * 21 && ht === 21 && sw.includes('"Assets/player_rainbow.png"') && ps.includes("player_rainbow.png") && yml.includes("Assets/player_rainbow.png"),
+    JSON.stringify({ ...r, w, ht }));
+}
+{
+  // Un colore al secondo di gioco, in ordine, poi da capo; fermo in pausa
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const seq = [0, 0.99, 1, 2.5, 6.99, 7, 13.2].map((v) => { runTime = v; return rainbowIndex(); });
+    selectMode("classic"); startGame(); countdown = 0; update(STEP); items = []; spawnTimer = -1e9; windTimer = 1e9;
+    const start = rainbowIndex();
+    for (let i = 0; i < Math.round(1.2 / STEP); i++) update(STEP);
+    const playing = rainbowIndex() + (state === "playing" ? "" : state);
+    togglePause(); const i0 = rainbowIndex();
+    return { seq: seq.join(""), start, playing, i0 };
+  })()`, h.ctx);
+  // in pausa il ciclo del gioco (loop) continua a girare: il colore non deve cambiare
+  let tm = 0;
+  const loop = h.rafQueue[h.rafQueue.length - 1];
+  for (let i = 0; i < 240; i++) { tm += 1000 / 60; loop(tm); }
+  r.paused = vm.runInContext("state + '/' + rainbowIndex()", h.ctx);
+  check("Skin Rainbow: cambia colore ogni secondo di partita nell'ordine della palette, riparte dal rosso e si ferma in pausa",
+    r.seq === "0012606" && r.start === 0 && r.playing === "1" && r.paused === "paused/" + r.i0, JSON.stringify(r));
+}
+{
+  // Fotogrammi tagliati dalla striscia con solo drawImage (nessuna lettura dei pixel)
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const calls = [];
+    const realCreate = document.createElement;
+    document.createElement = (tag) => {
+      const e = realCreate(tag);
+      if (tag === "canvas") e.getContext = () => ({ drawImage: (...a) => calls.push(a.slice(1)), getImageData: () => { throw new Error("pixel"); } });
+      return e;
+    };
+    const sheet = SKIN_IMG.rainbow; sheet.width = 147; sheet.height = 21; sheet.onload();
+    document.createElement = realCreate;
+    settings.skin = "rainbow"; stats.coins = 3000;
+    runTime = 3.4; const img = skinImg();
+    return { n: SKIN_FRAMES.rainbow.length, src: calls.map((c) => c[0]).join(","), same: img === SKIN_FRAMES.rainbow[3], loaded: img.loaded, w: img.width };
+  })()`, h.ctx);
+  check("Skin Rainbow: 7 fotogrammi da 21 px ricavati dalla striscia; in gioco si usa quello del secondo attuale",
+    r.n === 7 && r.src === "0,21,42,63,84,105,126" && r.same && r.loaded && r.w === 21, JSON.stringify(r));
+}
+{
+  // La skin è solo grafica: Daily identica con Rainbow e con la skin classica
+  const run = (skin) => {
+    const st = { schema: 4, coins: 5000, skinSeen: {} };
+    const h = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true, skin }), ctcStats: JSON.stringify(st) });
+    let s = 7;
+    const m = Object.create(Math);
+    m.random = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 4294967296; };
+    h.ctx.Math = m;
+    vm.runInContext("Math = globalThis.Math", h.ctx);
+    return vm.runInContext(`(() => {
+      selectMode("daily"); dailyKey = "2026-12-17"; startGame(); dailyKey = "2026-12-17"; dailySeed = hashString("ctc-" + dailyKey);
+      let n = 0;
+      while ((state === "countdown" || state === "playing") && runTime < 40) {
+        if (state === "playing" && n++ % 20 === 0) {
+          let best = 0, bestD = -1;
+          for (let k = 0; k < 8; k++) { const cx = 30 + k * 60; let d = 1e9;
+            for (const it of items) if (it.bad && it.y > player.y - 260 && it.y < player.y + 40) d = Math.min(d, Math.abs(it.x + it.size / 2 - cx));
+            if (d > bestD) { bestD = d; best = cx; } }
+          targetX = best - player.w / 2;
+        }
+        update(STEP); draw();
+      }
+      return [currentSkin().id, state, runTime.toFixed(4), score, run.coins, player.x.toFixed(3)].join("/");
+    })()`, h.ctx);
+  };
+  const a = run("rainbow"), b = run("default");
+  check("Skin Rainbow: la Daily dà gli stessi risultati della skin classica", a.startsWith("rainbow/") && b.startsWith("default/") &&
+    a.slice(8) === b.slice(8), a + "  " + b);
+}
+{
+  // Titoli: si ricavano dal livello; annunciati una sola volta quando si supera la soglia
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    const at = [1, 4, 5, 9, 10, 24, 25, 49, 50].map((l) => CTC_PROGRESS.title(l)).join(",");
+    lang = "it"; selectMode("classic"); startGame();
+    let need = 0; for (let l = 1; l < 5; l++) need += levelNeed(l);
+    stats.xp = need - 3; run.coins = 10; stage = 0;
+    progressFinish(); const l1 = []; progressGameOverLines(l1);
+    progressFinish(); const l2 = []; progressGameOverLines(l2);
+    const names = ["en", "it"].every((g) => { lang = g; return TITLES.every((x) => !t("title_" + x.id).startsWith("title_")); });
+    lang = "it";
+    return { at, t1: l1.filter((x) => x.startsWith("Nuovo titolo")).length, t2: l2.filter((x) => x.startsWith("Nuovo titolo")).length,
+      line: l1.find((x) => x.startsWith("Nuovo titolo")), next: l2.find((x) => x.startsWith("Prossimo")), lv: progressLevel(), names };
+  })()`, h.ctx);
+  check("Titoli: soglie 1/5/10/15/20/25/35/50, annuncio una sola volta al passaggio, prossimo traguardo a fine partita",
+    r.at === "rookie,rookie,collector,collector,hunter,acrobat,legend,champion,master" && r.t1 === 1 && r.t2 === 0 &&
+      r.line === "Nuovo titolo: Raccoglitore" && /^Prossimo: .+ \d+\/\d+$/.test(r.next || "") && r.lv >= 5 && r.names,
+    JSON.stringify(r));
+}
+{
+  // Prossimi traguardi dai dati già salvati: skin, titolo, obiettivi, Codex
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    stats.coins = 2500; stats.xp = 0;
+    const g1 = CTC_PROGRESS.goals();
+    stats.coins = 4000; stats.xp = 1e9;
+    const g2 = CTC_PROGRESS.goals();
+    return { skin1: g1[0].name + " " + g1[0].have + "/" + g1[0].need, title1: g1[1].name + " " + g1[1].have + "/" + g1[1].need,
+      keys: g1.map((g) => g.key).join(","), codexNeed: g1[3].need, skinDone: g2[0].done, titleDone: g2[1].done };
+  })()`, h.ctx);
+  check("Prossimi traguardi: skin Rainbow 2500/3000, titolo successivo, obiettivi e Codex; completati quando finiti",
+    r.skin1 === "Rainbow 2500/3000" && r.title1 === "Collector 1/5" && r.keys === "skin,title,ach,codex" && r.codexNeed === 23 && r.skinDone && r.titleDone,
+    JSON.stringify(r));
+}
+{
+  // Schermata Progressi con traguardi; con rewards = false si torna alla v1.9.2 (niente titoli né traguardi)
+  const h = loadGame();
+  const r = vm.runInContext(`(() => {
+    lang = "it"; stats.coins = 1200;
+    progressRender();
+    const rows = (box) => box.children.map((c) => (c.children[0] && c.children[0].textContent) || "").join("|");
+    const on = rows($("progress-list"));
+    PROGRESS_CONFIG.rewards = false;
+    $("progress-list").children.length = 0; // lo stub del DOM non svuota con textContent
+    progressRender();
+    const off = rows($("progress-list"));
+    selectMode("classic"); startGame(); run.coins = 5; progressFinish(); const l = []; progressGameOverLines(l);
+    return { on: on.includes("Prossimi traguardi") && on.includes("Skin Neon (monete totali)") && /Livello 1 · Novizio/.test(on),
+      off: !off.includes("Prossimi traguardi") && !off.includes("Novizio"), lines: l.some((x) => x.startsWith("Prossimo") || x.startsWith("Nuovo titolo")) };
+  })()`, h.ctx);
+  check("Progressi: sezione Prossimi traguardi e titolo; con rewards = false spariti senza toccare i dati",
+    r.on && r.off && !r.lines, JSON.stringify(r));
+}
+{
+  // Vecchio profilo: Rainbow già raggiunta senza avviso doppio, campi sconosciuti conservati, nessun nuovo campo salvato
+  const old = { schema: 4, coins: 3200, xp: 5000, skinSeen: { green: true, pink: true, neon: true }, ach: { all_skins: true }, futureField: { a: 1 } };
+  const h = loadGame({ ctcStats: JSON.stringify(old), ctcSettings: JSON.stringify({ welcomeDone: true, skin: "rainbow" }) });
+  const r = vm.runInContext(`(() => {
+    selectMode("classic"); startGame(); checkSkinUnlocks();
+    saveStats();
+    const saved = JSON.parse(localStorage.getItem("ctcStats"));
+    return { skin: currentSkin().id, seen: !!stats.skinSeen.rainbow, toast: toasts.some((x) => x.text.includes("Rainbow")),
+      future: saved.futureField && saved.futureField.a === 1, ach: saved.ach.all_skins === true,
+      noNew: !("title" in saved) && !("titles" in saved) && !("goals" in saved) };
+  })()`, h.ctx);
+  check("Vecchio profilo con 3200 monete: Rainbow disponibile senza avviso doppio, campi sconosciuti e obiettivi conservati",
+    r.skin === "rainbow" && r.seen && !r.toast && r.future && r.ach && r.noNew, JSON.stringify(r));
+}
+{
+  // Allenamento: nessun titolo, XP o sblocco skin
+  const h = loadGame({ ctcStats: JSON.stringify({ schema: 4, coins: 2999, xp: 0 }) });
+  const r = vm.runInContext(`(() => {
+    setPractice("wall", 5, 1); startPractice(); countdown = 0; update(STEP);
+    stats.coins = 2999; coinsCaught = 1; checkSkinUnlocks();
+    for (let i = 0; i < 120; i++) update(STEP);
+    return { xp: stats.xp, seen: !!stats.skinSeen.rainbow };
+  })()`, h.ctx);
+  check("Allenamento escluso dalla progressione: nessun XP e nessuno sblocco Rainbow", r.xp === 0 && !r.seen, JSON.stringify(r));
+}
+{
+  // Scheda Social in Impostazioni con il link a Instagram; nel menu nessun logo né scritta
+  const root = path.join(__dirname, "..");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const menu = html.slice(html.indexOf('id="screen-menu"'), html.indexOf("<!-- PRACTICE"));
+  const sett = html.slice(html.indexOf('id="screen-settings"'), html.indexOf("</div>", html.indexOf('id="btn-data"')));
+  const soc = html.slice(html.indexOf('id="screen-social"'), html.indexOf("<!-- GRAPHICS"));
+  const a = soc.slice(soc.indexOf("<a"), soc.indexOf("</a"));
+  const okHtml = !menu.includes("instagram") && !menu.includes("fknclemmy") && !menu.includes("<svg class=\"ig") &&
+    sett.includes('id="btn-social"') && a.includes('href="https://www.instagram.com/fknclemmy/"') &&
+    a.includes('target="_blank"') && a.includes('rel="noopener noreferrer"') && soc.includes('id="btn-social-back"');
+  const h = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true }) });
+  const r = vm.runInContext(`(() => {
+    goTo("settings"); syncScreens(); $("btn-social").click(); syncScreens();
+    const shown = state === "social" && !$("screen-social").classList.contains("hidden") && $("screen-settings").classList.contains("hidden");
+    const names = ["en", "it"].every((l) => { lang = l; return t("social") === "SOCIAL" && !t("social_info").startsWith("social"); });
+    return { shown, names };
+  })()`, h.ctx);
+  h.ctx.emit("keydown", { key: "Enter", target: { tagName: "A" }, preventDefault() {} });
+  const st1 = h.state;
+  h.ctx.emit("keydown", { key: "Escape", target: { tagName: "BODY" }, preventDefault() {} });
+  const st2 = h.state;
+  check("Impostazioni: scheda Social con il link a Instagram (nuova scheda); Invio sul link non fa altro, Esc torna alle Impostazioni; menu senza logo",
+    okHtml && r.shown && r.names && st1 === "social" && st2 === "settings", JSON.stringify({ okHtml, ...r, st1, st2 }));
+}
+
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {
