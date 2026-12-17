@@ -126,6 +126,7 @@ const el = {
   codex: $("screen-codex"),
   access: $("screen-access"),
   data: $("screen-data"),
+  social: $("screen-social"), // [v1.9.3]
   practice: $("screen-practice") // [v1.9.1] Allenamento
 };
 const modeBtns = document.querySelectorAll(".mode-btn");
@@ -141,8 +142,14 @@ const SKINS = [
   { id: "default", file: "Assets/player.png", need: 0 },
   { id: "green", file: "Assets/player_green.png", need: 500 },
   { id: "pink", file: "Assets/player_pink.png", need: 1000 },
-  { id: "neon", file: "Assets/player_neon.png", need: 2000 } // [v1.9.2] skin finale al neon
+  { id: "neon", file: "Assets/player_neon.png", need: 2000 }, // [v1.9.2] skin finale al neon
+  // [v1.9.3] Rainbow: una striscia di 7 fotogrammi, uno per colore della palette (vedi RAINBOW)
+  { id: "rainbow", file: "Assets/player_rainbow.png", need: 3000, frames: 7 }
 ];
+// [v1.9.3] colori della skin Rainbow, nell'ordine della striscia: rosso, arancio, oro, verde,
+// azzurro, viola, rosa (gli stessi della palette del gioco). Cambia colore ogni secondo di gioco.
+const RAINBOW = ["#ff1744", "#ff9f1c", "#ffd60a", "#9bf000", "#4cc9f0", "#9d4edd", "#f72585"];
+const RAINBOW_SEC = 1;
 
 // ---- CONFIGURAZIONE ----
 const CONFIG = {
@@ -621,6 +628,14 @@ Object.assign(I18N.en, {
     "Five zones in a loop: Cave, Night, Storm, Fire, Ice. Night limits your vision (everything glows). Storm brings wind gusts: watch the arrows. Fire and Ice only change the scenery. Biome effects can be turned off in Settings (always on in Daily).",
   htp_skins: "Skins: unlock new looks with your total coins (500, 1000 and 2000) in Customize."
 });
+// [v1.9.3] Progressione: skin Rainbow
+Object.assign(I18N.en, {
+  skin_rainbow: "Rainbow",
+  social: "SOCIAL",
+  social_info: "Follow the author: the profile opens in a new tab.",
+  htp_skins:
+    "Skins: unlock new looks with your total coins (500, 1000, 2000 and 3000) in Customize. Rainbow changes colour every second."
+});
 Object.assign(I18N.it, {
   dash: "DASH",
   skin_neon: "Neon",
@@ -629,6 +644,13 @@ Object.assign(I18N.it, {
   htp_biomes:
     "Cinque zone in ciclo: Grotta, Notte, Tempesta, Fuoco, Ghiaccio. La Notte riduce la visuale (tutto brilla). La Tempesta porta raffiche di vento: guarda le frecce. Fuoco e Ghiaccio cambiano solo lo scenario. Gli effetti ambiente si disattivano nelle Impostazioni (sempre attivi nella Giornaliera).",
   htp_skins: "Skin: sblocca nuovi look con le monete totali (500, 1000 e 2000) in Personalizza."
+});
+Object.assign(I18N.it, {
+  skin_rainbow: "Rainbow",
+  social: "SOCIAL",
+  social_info: "Segui l'autore: il profilo si apre in una nuova scheda.",
+  htp_skins:
+    "Skin: sblocca nuovi look con le monete totali (500, 1000, 2000 e 3000) in Personalizza. Rainbow cambia colore ogni secondo."
 });
 
 // ---- STATO ----
@@ -1061,6 +1083,36 @@ const SKIN_IMG = { default: IMG.player };
 SKINS.forEach((s) => {
   if (!SKIN_IMG[s.id]) SKIN_IMG[s.id] = loadImage(s.file);
 });
+// [v1.9.3] la striscia Rainbow viene tagliata in fotogrammi separati appena è caricata
+// (solo drawImage: nessuna lettura dei pixel, quindi funziona anche da file e in Electron)
+const SKIN_FRAMES = {};
+SKINS.forEach((s) => {
+  if (!s.frames) return;
+  const sheet = SKIN_IMG[s.id];
+  const prev = sheet.onload;
+  sheet.onload = () => {
+    if (prev) prev();
+    try {
+      const fw = Math.floor(sheet.width / s.frames);
+      const list = [];
+      for (let i = 0; i < s.frames; i++) {
+        const c = document.createElement("canvas");
+        if (!c.getContext) return;
+        c.width = fw;
+        c.height = sheet.height;
+        c.getContext("2d").drawImage(sheet, i * fw, 0, fw, sheet.height, 0, 0, fw, sheet.height);
+        c.loaded = true;
+        list.push(c);
+      }
+      SKIN_FRAMES[s.id] = list;
+    } catch (e) {}
+  };
+});
+// fotogramma del momento: segue il tempo della partita (runTime: parte dal rosso a ogni partita,
+// si ferma in pausa, nel conto alla rovescia e nella caduta; non usa numeri casuali)
+function rainbowIndex() {
+  return Math.floor(Math.max(0, runTime) / RAINBOW_SEC) % RAINBOW.length;
+}
 
 function drawSprite(img, x, y, w, h, fallbackColor) {
   if (img.loaded) {
@@ -1105,7 +1157,10 @@ function currentSkin() {
   return s && skinUnlocked(s) ? s : SKINS[0];
 }
 function skinImg() {
-  return SKIN_IMG[currentSkin().id];
+  const id = currentSkin().id;
+  const fr = SKIN_FRAMES[id]; // [v1.9.3] Rainbow
+  if (fr && fr.length) return fr[rainbowIndex() % fr.length];
+  return SKIN_IMG[id];
 }
 function selectSkin(id) {
   const s = SKINS.find((k) => k.id === id);
@@ -1137,12 +1192,19 @@ function renderSkins() {
     card.type = "button";
     card.className = "skin-card" + (s.id === cur ? " selected" : "") + (open ? "" : " locked");
 
-    const img = document.createElement("img");
-    img.src = s.file;
-    img.alt = "";
-    img.onerror = () => {
-      img.style.visibility = "hidden";
-    };
+    let img;
+    if (s.frames) {
+      // [v1.9.3] Rainbow: anteprima animata con la striscia come sfondo (CSS, un colore al secondo)
+      img = document.createElement("span");
+      img.className = "skin-rainbow";
+    } else {
+      img = document.createElement("img");
+      img.src = s.file;
+      img.alt = "";
+      img.onerror = () => {
+        img.style.visibility = "hidden";
+      };
+    }
 
     const info = document.createElement("div");
     info.className = "skin-info";
@@ -1316,6 +1378,7 @@ function syncMusic() {
       state === "codex" ||
       state === "access" ||
       state === "data" ||
+      state === "social" || // [v1.9.3]
       state === "practice" // [v1.9.1]
     )
       wanted = MUSIC.menu;
@@ -2734,6 +2797,8 @@ onClick("btn-access", () => goTo("access"));
 onClick("btn-data", () => goTo("data"));
 onClick("btn-access-back", () => goTo("settings"));
 onClick("btn-data-back", () => goTo("settings"));
+onClick("btn-social", () => goTo("social")); // [v1.9.3]
+onClick("btn-social-back", () => goTo("settings"));
 onClick("btn-skins-back", goToMenu);
 onClick("btn-howto-back", goToMenu);
 onClick("btn-stats-back", goToMenu);
@@ -2875,6 +2940,7 @@ function syncScreens() {
     codex: el.codex,
     access: el.access,
     data: el.data,
+    social: el.social, // [v1.9.3]
     practice: el.practice, // [v1.9.1]
     paused: el.pause,
     gameover: el.gameover
@@ -2885,7 +2951,8 @@ function syncScreens() {
   // [v1.8.0] pulsante schermo intero nel menu, in pausa e a fine partita
   $("btn-fullscreen").classList.toggle(
     "hidden",
-    !FS_OK || !["menu", "paused", "gameover", "settings", "access", "practice"].includes(state)
+    !FS_OK ||
+      !["menu", "paused", "gameover", "settings", "access", "social", "practice"].includes(state)
   );
   if (state === "menu") refreshModeUI();
   if (state === "menu") reloadIfUpdated(); // [audit]
@@ -2919,7 +2986,8 @@ window.addEventListener("keydown", (e) => {
     } else if (RANGE_KEYS.includes(e.key)) return;
   } else if ((tag === "TEXTAREA" || tag === "INPUT" || e.target?.isContentEditable) && e.key !== "Escape")
     return;
-  if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
+  // [v1.9.3] anche i link (Instagram in Social): Invio apre il link e basta
+  if ((tag === "BUTTON" || tag === "A") && (e.key === " " || e.key === "Enter")) return;
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   unlockAudio();
   if (e.key === "ArrowUp" && state === "playing") e.preventDefault(); // [v1.9.2]
@@ -2950,7 +3018,8 @@ window.addEventListener("keydown", (e) => {
   )
     goToMenu();
   // [v1.7.2] Esc nelle schermate nuove
-  else if (e.key === "Escape" && (state === "access" || state === "data")) goTo("settings");
+  else if (e.key === "Escape" && (state === "access" || state === "data" || state === "social"))
+    goTo("settings"); // [v1.9.3] anche Social
   else if (e.key === "Escape" && state === "practice") leavePractice(); // [v1.9.1]
   else if (e.key === "Escape" && (state === "welcome" || state === "codex"))
     extHook("welcome", "escape");
@@ -3947,8 +4016,10 @@ function drawScene() {
     const breathe = Math.sin(gameTime * 3) * 0.025;
     const sx = 1 - breathe * 0.5 - player.pop * 0.08;
     const sy = 1 + breathe + player.pop * 0.15;
-    const neonSkin = currentSkin().id === "neon"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
-    if (neonSkin) neonGlow(dash.t > 0 ? NEON.cyan : NEON.pink, 10);
+    const skinId = currentSkin().id;
+    const neonSkin = skinId === "neon" || skinId === "rainbow"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
+    if (skinId === "neon") neonGlow(dash.t > 0 ? NEON.cyan : NEON.pink, 10);
+    else if (neonSkin) neonGlow(RAINBOW[rainbowIndex()], 10); // [v1.9.3] alone del colore attuale
     drawSpriteFx(
       skinImg(),
       player.x,

@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=1.9.2" />
+    <link rel="stylesheet" href="style.css?v=1.9.3" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -40,7 +40,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.9.2</p>
+        <p class="version">v1.9.3</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <!-- [v1.9.2] START subito sotto il titolo; record, progressi e modalità sotto -->
@@ -201,6 +201,8 @@
           GRAPHICS &amp; ACCESSIBILITY
         </button>
         <button id="btn-data" class="btn btn-small" data-i18n="data">SAVES</button>
+        <!-- [v1.9.3] scheda Social -->
+        <button id="btn-social" class="btn btn-small" data-i18n="social">SOCIAL</button>
         <button id="btn-install" class="btn btn-small hidden" data-i18n="install">
           INSTALL APP
         </button>
@@ -237,6 +239,21 @@
         <div id="codex-detail" class="codex-detail"></div>
         <div id="codex-list" class="codex-list"></div>
         <button id="btn-codex-back" class="btn btn-primary" data-i18n="back">BACK</button>
+      </div>
+
+      <!-- SOCIAL [v1.9.3]: il profilo Instagram dell'autore si apre in una nuova scheda -->
+      <div id="screen-social" class="screen panel hidden">
+        <h2 data-i18n="social">SOCIAL</h2>
+        <p class="opt-note" data-i18n="social_info"></p>
+        <a
+          id="link-instagram"
+          class="btn btn-small opt-btn link-btn"
+          href="https://www.instagram.com/fknclemmy/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Instagram · @fknclemmy</a
+        >
+        <button id="btn-social-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
 
       <!-- GRAPHICS & ACCESSIBILITY [v1.7.2] -->
@@ -317,9 +334,9 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.9.2"></script>
-    <script src="progress.js?v=1.9.2"></script>
-    <script src="options.js?v=1.9.2"></script>
-    <script src="welcome.js?v=1.9.2"></script>
+    <script src="game.js?v=1.9.3"></script>
+    <script src="progress.js?v=1.9.3"></script>
+    <script src="options.js?v=1.9.3"></script>
+    <script src="welcome.js?v=1.9.3"></script>
   </body>
 </html>
