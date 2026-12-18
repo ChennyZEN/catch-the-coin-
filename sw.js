@@ -15,6 +15,7 @@ const ASSETS = [
   "src/core/rng.js",
   "src/render/sprites.js",
   "src/audio/audio.js",
+  "src/render/scenery.js",
   "game.js",
   "progress.js",
   "options.js",
