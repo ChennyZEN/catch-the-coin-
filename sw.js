@@ -19,6 +19,7 @@ const ASSETS = [
   "src/game/difficulty.js",
   "src/game/actions.js",
   "src/game/waves.js",
+  "src/modes/practice.js",
   "game.js",
   "progress.js",
   "options.js",
