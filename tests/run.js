@@ -1739,6 +1739,50 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
     okHtml && r.shown && r.names && st1 === "social" && st2 === "settings", JSON.stringify({ okHtml, ...r, st1, st2 }));
 }
 
+/* [v1.9.4] Modularizzazione: ogni modulo è caricato una volta sola, esiste, è nella cache offline
+   (sw.js) e nell'exe (package.json), e game.js (ciclo e avvio) viene dopo tutti i moduli */
+{
+  const root = path.join(__dirname, "..");
+  const { scriptFiles, coreFiles, EXTRA_FILES } = require("../tools/game-files.js");
+  const files = scriptFiles(root);
+  const mods = files.filter((f) => f.startsWith("src/"));
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const pkgFiles = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).build.files;
+  const inPkg = (f) => pkgFiles.includes(f) || (f.startsWith("src/") && pkgFiles.includes("src/**/*"));
+  const onDisk = fs.readdirSync(path.join(root, "src"), { recursive: true })
+    .map((f) => "src/" + String(f).replace(/\\/g, "/")).filter((f) => f.endsWith(".js"));
+  const ev = {
+    modules: mods.length,
+    unique: new Set(files).size === files.length,
+    exist: files.every((f) => fs.existsSync(path.join(root, f))),
+    allLoaded: onDisk.every((f) => mods.includes(f)),
+    offline: files.every((f) => sw.includes(`"${f}"`)),
+    exe: files.every(inPkg),
+    order: files.indexOf("game.js") === coreFiles(root).length - 1 &&
+      EXTRA_FILES.every((f) => files.indexOf(f) > files.indexOf("game.js")) && files.indexOf("game.js") > files.indexOf(mods[mods.length - 1])
+  };
+  check("Moduli: caricati una volta, presenti, in cache offline e nell'exe; game.js dopo i moduli",
+    ev.modules >= 20 && ev.unique && ev.exist && ev.allLoaded && ev.offline && ev.exe && ev.order, JSON.stringify(ev));
+}
+{
+  // nessuna doppia registrazione: un solo ascoltatore per evento della finestra e un solo ciclo attivo
+  const counts = {};
+  const h2 = (() => {
+    const { makeContext } = require("./harness.js");
+    const ctx = makeContext({ ctcSettings: JSON.stringify({ welcomeDone: true }) });
+    const seen = {};
+    const add = ctx.addEventListener;
+    ctx.addEventListener = (name, fn) => { seen[name] = (seen[name] || 0) + 1; add(name, fn); };
+    for (const f of require("../tools/game-files.js").scriptFiles(path.join(__dirname, "..")))
+      vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), ctx, { filename: f });
+    return { seen, raf: ctx.__rafQueue.length };
+  })();
+  Object.assign(counts, h2.seen);
+  check("Moduli: nessuna doppia registrazione (un ascoltatore per tasto/finestra) e un solo ciclo di gioco",
+    counts.keydown === 1 && counts.keyup === 1 && counts.blur === 1 && h2.raf === 1,
+    JSON.stringify({ ...counts, cicli: h2.raf }));
+}
+
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {

@@ -23,6 +23,7 @@
       "index.html",
       "style.css",
       "game.js",
+      "src/**/*",
       "progress.js",
       "options.js",
       "welcome.js",
