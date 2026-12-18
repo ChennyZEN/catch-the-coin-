@@ -20,6 +20,7 @@ const ASSETS = [
   "src/game/actions.js",
   "src/game/waves.js",
   "src/modes/practice.js",
+  "src/ui/menu.js",
   "game.js",
   "progress.js",
   "options.js",
