@@ -7,6 +7,7 @@ const ASSETS = [
   "index.html",
   "style.css",
   "src/core/canvas.js",
+  "src/core/dom.js",
   "game.js",
   "progress.js",
   "options.js",
