@@ -9,6 +9,7 @@ const ASSETS = [
   "src/core/canvas.js",
   "src/core/dom.js",
   "src/core/config.js",
+  "src/core/i18n.js",
   "game.js",
   "progress.js",
   "options.js",
