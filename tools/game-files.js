@@ -12,7 +12,7 @@ const EXTRA_FILES = ["progress.js", "options.js", "welcome.js"];
 function scriptFiles(root) {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const out = [];
-  const re = /<script\s+src="([^"?]+)(?:\?[^"]*)?"\s*><\/script>/g;
+  const re = /<script\s+src="([^"?]+)/g; // solo l'attributo src dei tag <script> del nostro index.html
   let m;
   while ((m = re.exec(html))) out.push(m[1]);
   return out;
