@@ -10,6 +10,7 @@ const ASSETS = [
   "src/core/dom.js",
   "src/core/config.js",
   "src/core/i18n.js",
+  "src/core/state.js",
   "game.js",
   "progress.js",
   "options.js",
