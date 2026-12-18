@@ -18,6 +18,7 @@ const ASSETS = [
   "src/render/scenery.js",
   "src/game/difficulty.js",
   "src/game/actions.js",
+  "src/game/waves.js",
   "game.js",
   "progress.js",
   "options.js",
