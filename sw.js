@@ -11,6 +11,7 @@ const ASSETS = [
   "src/core/config.js",
   "src/core/i18n.js",
   "src/core/state.js",
+  "src/core/storage.js",
   "game.js",
   "progress.js",
   "options.js",
