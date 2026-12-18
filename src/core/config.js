@@ -104,12 +104,13 @@ const CONFIG = {
   practiceGap: 1.0, // secondi di respiro tra una ripetizione dell'ondata e la successiva
   practiceStageMax: 20, // stage più alto selezionabile
   timeCap: 99,
-  // [v1.9.2] Dash sperimentale: opzione spenta di default, solo Classic, Daily e Allenamento.
-  // Tempi in secondi di gioco (si fermano in pausa). Nessuna invulnerabilità: le collisioni
-  // valgono su tutto il percorso (a 240 passi/s lo scatto avanza di ~5 px per passo).
+  // [v1.9.2] Dash: solo Classic, Daily e Allenamento. [v1.9.4] meccanica ufficiale, attiva di
+  // default (si può spegnere nelle Impostazioni). Tempi in secondi di gioco (si fermano in pausa).
+  // Nessuna invulnerabilità: le collisioni valgono su tutto il percorso (a 240 passi/s lo scatto
+  // avanza di ~5 px per passo).
   dashDist: 110, // px percorsi dallo scatto
   dashTime: 0.09, // durata dello scatto
-  dashCooldown: 1.5, // recupero prima del prossimo scatto (dalla fine dello scatto)
+  dashCooldown: 5, // [v1.9.4] era 1,5: recupero prima del prossimo scatto (dalla fine dello scatto)
 
   // ---- [v1.7.0] frenesia ----
   feverCoin: 0.05,

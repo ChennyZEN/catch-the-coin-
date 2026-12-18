@@ -310,12 +310,12 @@ Object.assign(I18N.it, {
     "Allenamento (menu): scegli un'ondata e uno stage e ripetila con lo stesso seme. Perfect Dodge: un pipistrello che ti passa a 6 px o meno senza toccarti (solo scritta e suono, nessun punto in più)."
 });
 
-// [v1.9.2] Dash sperimentale, ambienti Fuoco e Ghiaccio, skin Neon
+// [v1.9.2] Dash (ufficiale dalla v1.9.4), ambienti Fuoco e Ghiaccio, skin Neon
 Object.assign(I18N.en, {
   dash: "DASH",
   skin_neon: "Neon",
   htp_dash:
-    "Dash (experimental, Settings): a quick sprint in the direction you're moving. Keys: W, Up arrow or X; on touch screens the DASH button. Classic, Daily and Practice only. No invincibility: bats still hit you during the dash. The ring at top left shows when it's ready.",
+    "Dash: a quick sprint in the direction you're moving, ready again 5 seconds after use. Keys: W, Up arrow or X; on touch screens the DASH button. Classic, Daily and Practice only. No invincibility: bats still hit you during the dash. The ring at top left shows when it's ready. You can turn it off in Settings.",
   htp_biomes:
     "Five zones in a loop: Cave, Night, Storm, Fire, Ice. Night limits your vision (everything glows). Storm brings wind gusts: watch the arrows. Fire and Ice only change the scenery. Biome effects can be turned off in Settings (always on in Daily).",
   htp_skins: "Skins: unlock new looks with your total coins (500, 1000 and 2000) in Customize."
@@ -332,7 +332,7 @@ Object.assign(I18N.it, {
   dash: "DASH",
   skin_neon: "Neon",
   htp_dash:
-    "Dash (sperimentale, Impostazioni): uno scatto rapido nella direzione in cui ti muovi. Tasti: W, freccia su o X; sui touch il pulsante DASH. Solo Classic, Giornaliera e Allenamento. Nessuna invulnerabilità: durante lo scatto i pipistrelli ti colpiscono. L'anello in alto a sinistra mostra quando è pronto.",
+    "Dash: uno scatto rapido nella direzione in cui ti muovi, di nuovo pronto 5 secondi dopo l'uso. Tasti: W, freccia su o X; sui touch il pulsante DASH. Solo Classic, Giornaliera e Allenamento. Nessuna invulnerabilità: durante lo scatto i pipistrelli ti colpiscono. L'anello in alto a sinistra mostra quando è pronto. Puoi spegnerlo nelle Impostazioni.",
   htp_biomes:
     "Cinque zone in ciclo: Grotta, Notte, Tempesta, Fuoco, Ghiaccio. La Notte riduce la visuale (tutto brilla). La Tempesta porta raffiche di vento: guarda le frecce. Fuoco e Ghiaccio cambiano solo lo scenario. Gli effetti ambiente si disattivano nelle Impostazioni (sempre attivi nella Giornaliera).",
   htp_skins: "Skin: sblocca nuovi look con le monete totali (500, 1000 e 2000) in Personalizza."

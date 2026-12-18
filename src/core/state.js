@@ -90,7 +90,7 @@ let hudWarned = {}; // bonus per cui è già suonato l'avviso di scadenza (uno p
 // [v1.9.1] Allenamento: sessione isolata (mode "practice"), non è una delle MODES
 let practiceSeed = 0;
 let perfectRun = 0; // [v1.9.1] Perfect Dodge della partita (solo per il riscontro, non salvato)
-// [v1.9.2] Dash sperimentale: stato dello scatto (tempo di gioco, azzerato a ogni partita)
+// [v1.9.2] Dash (ufficiale dalla v1.9.4): stato dello scatto (tempo di gioco, azzerato a ogni partita)
 const dash = {
   t: 0, // secondi di scatto rimasti (> 0 = scatto in corso)
   cd: 0, // secondi di recupero rimasti

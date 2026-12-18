@@ -2,8 +2,8 @@
    [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 
-// ---- [v1.9.2] DASH SPERIMENTALE ----
-// Scatto orizzontale controllabile. Opzione spenta di default; vale solo in Classic, Daily e
+// ---- [v1.9.2] DASH (meccanica ufficiale dalla v1.9.4, recupero di 5 s) ----
+// Scatto orizzontale controllabile. Acceso di default (si spegne nelle Impostazioni); vale solo in Classic, Daily e
 // Allenamento. Nessuna invulnerabilità e nessun salto: il personaggio percorre la distanza a passi
 // di logica (240/s) e le collisioni sono controllate a ogni passo. Durata e recupero sono in tempo
 // di gioco (fermi in pausa). Un solo scatto per pressione: il tasto tenuto non ne genera altri.

@@ -32,7 +32,8 @@ const settings = {
   welcomeDone: false, // benvenuto già visto (welcome.js)
   autoFullscreen: IS_TOUCH, // [v1.8.0] schermo intero al primo START (solo touch)
   aids: true, // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
-  dash: false // [v1.9.2] Dash sperimentale (spento di default)
+  dash: true, // [v1.9.2] Dash; [v1.9.4] ufficiale: acceso di default
+  dashOfficial: true // [v1.9.4] il valore di "dash" è stato scelto con il Dash ufficiale
 };
 let settingsRevision = null;
 try {
@@ -58,7 +59,10 @@ try {
     // [v1.8.0]
     if (typeof saved.autoFullscreen === "boolean") settings.autoFullscreen = saved.autoFullscreen;
     if (typeof saved.aids === "boolean") settings.aids = saved.aids;
-    if (typeof saved.dash === "boolean") settings.dash = saved.dash; // [v1.9.2]
+    // [v1.9.2] Dash. [v1.9.4] Con il Dash sperimentale (fino alla v1.9.3) era spento di default:
+    // quei salvataggi (senza dashOfficial) passano una volta sola al nuovo valore predefinito, acceso.
+    // Da qui in poi la scelta del giocatore viene rispettata.
+    if (typeof saved.dash === "boolean" && saved.dashOfficial === true) settings.dash = saved.dash;
   }
 } catch (e) {}
 soundOn = settings.sound;
