@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.9.3";
+const VERSION = "1.9.4";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
