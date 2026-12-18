@@ -26,6 +26,7 @@ const ASSETS = [
   "src/ui/buttons.js",
   "src/ui/pwa.js",
   "src/input/input.js",
+  "src/game/dash.js",
   "game.js",
   "progress.js",
   "options.js",
