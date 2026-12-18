@@ -1,3 +1,27 @@
+/*
+  Catch the Coin by ChennyZEN
+  Grafica: Kenney.nl (CC0) - pacchetto Platformer Art Pixel
+  Musica menu: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
+  Musica di gioco: "Enchanted Tiki 86" - cynicmusic.com (CC0)
+  Musica di gioco 2: "Neon Overdrive" - ChennyZEN, creata con Google Lyria 4 (IA) [v1.9.1]
+
+  [v1.9.4] Modularizzazione: il codice che stava tutto qui è diviso nei file di src/,
+  caricati da index.html PRIMA di questo file e in quest'ordine (l'ordine conta):
+    src/core/    canvas, dom, config, i18n, state, storage, rng  (base: dati e utilità)
+    src/render/  sprites, scenery, effects, items, hud, scene     (solo disegno)
+    src/audio/   audio                                            (effetti sonori e musica)
+    src/game/    difficulty, actions, waves, spawn, dash, update  (regole e simulazione)
+    src/modes/   practice                                         (Allenamento)
+    src/ui/      menu, buttons, pwa                               (schermate e pulsanti)
+    src/input/   input                                            (tastiera, mouse, touch)
+  Sono script classici (non moduli ES): condividono le variabili globali, quindi le funzioni
+  di un file possono usare quelle di un altro quando vengono CHIAMATE, ma il codice che gira
+  subito al caricamento può usare solo ciò che è definito nei file precedenti.
+  Qui restano solo il ciclo di gioco (un solo orologio, un solo ciclo attivo) e l'avvio.
+  Dopo i file del gioco arrivano progress.js, options.js e welcome.js (facoltativi).
+  Per aggiungere un file: tag <script> in index.html + voce in sw.js (un test lo controlla).
+*/
+
 // ---- GAME LOOP ----
 // [v1.8.0] passo fisso: la logica avanza sempre di STEP secondi, il disegno a ogni frame
 let last = 0;

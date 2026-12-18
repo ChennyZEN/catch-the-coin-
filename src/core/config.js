@@ -1,4 +1,4 @@
-/* Catch the Coin - CONFIG and constants
+/* Catch the Coin - configurazione (CONFIG) e costanti
    [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 

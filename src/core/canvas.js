@@ -1,4 +1,4 @@
-/* Catch the Coin - game field, screen scaling, URL parameters, palette
+/* Catch the Coin - campo di gioco, schermo, parametri di prova e palette
    [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 
