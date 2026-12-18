@@ -1111,36 +1111,46 @@ body.hc .btn-primary {
 }
 
 /* ---- v1.9.2 ---- */
-/* Pulsante DASH sui touch (Dash sperimentale): a destra, sopra la fascia del personaggio,
-   così il dito che trascina in basso non lo tocca. Attenuato durante scatto e recupero. */
+/* Pulsante DASH sui touch: a destra, sopra la fascia del personaggio,
+   così il dito che trascina in basso non lo tocca. Attenuato durante scatto e recupero.
+   [v1.9.4] meno invadente: più piccolo (ma almeno 44 px, la misura minima comoda per un dito),
+   più vicino al bordo, sfondo quasi trasparente, bordo sottile, nessun alone e semitrasparente
+   anche quando è pronto. */
 #btn-dash {
   position: absolute;
-  right: calc(var(--u) * 2.5);
+  right: calc(var(--u) * 1.5);
   bottom: calc(var(--u) * 26);
-  width: calc(var(--u) * 15);
-  height: calc(var(--u) * 15);
+  width: max(44px, calc(var(--u) * 11.5));
+  height: max(44px, calc(var(--u) * 11.5));
+  padding: 0;
   font-family: var(--font);
-  font-size: calc(var(--u) * 3.2);
+  font-size: max(10px, calc(var(--u) * 2.5));
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: #e9fbff;
-  background: rgba(10, 2, 30, 0.6);
-  border: 2px solid var(--accent);
+  background: rgba(10, 2, 30, 0.3);
+  border: 1.5px solid rgba(76, 201, 240, 0.75);
   border-radius: 50%;
-  box-shadow: var(--glow-cyan);
+  box-shadow: none;
+  opacity: 0.7;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition: opacity 0.12s;
 }
-#btn-dash.cooling {
-  opacity: 0.35;
-  box-shadow: none;
+#btn-dash:active {
+  opacity: 0.95;
 }
-body.fx-low #btn-dash,
+#btn-dash.cooling {
+  opacity: 0.25;
+}
 body.hc #btn-dash {
-  box-shadow: none;
+  opacity: 1; /* alto contrasto: resta ben visibile */
+  background: rgba(10, 2, 30, 0.6);
+}
+body.hc #btn-dash.cooling {
+  opacity: 0.5;
 }
 
 /* ---- v1.9.3 ---- */

@@ -43,7 +43,8 @@ const { BOT_VERSION } = require("./bot.js");
    Il report la salva; --check la confronta per sapere se il report è ancora valido. */
 function gameHash() {
   const hash = require("crypto").createHash("sha1");
-  for (const f of ["game.js", "progress.js", "options.js", "welcome.js", "tools/balance/bot.js"]) {
+  // [v1.9.4] i file del gioco vengono da index.html (moduli compresi), più il bot
+  for (const f of require("../game-files.js").scriptFiles(ROOT).concat(["tools/balance/bot.js"])) {
     const p = path.join(ROOT, f);
     hash.update(f + "\n" + (fs.existsSync(p) ? fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") : "-") + "\n");
   }

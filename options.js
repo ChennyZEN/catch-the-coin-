@@ -201,6 +201,12 @@ function cleanSettings(s) {
   for (const k of Object.keys(settings)) {
     if (typeof s[k] === typeof settings[k] && typeof s[k] !== "object") out[k] = s[k];
   }
+  // [v1.9.4] come al caricamento: un salvataggio fatto con il Dash sperimentale (fino alla v1.9.3)
+  // non porta con sé il vecchio "spento di default"
+  if (s.dashOfficial !== true) {
+    delete out.dash;
+    delete out.dashOfficial;
+  }
   return out;
 }
 // controlla un salvataggio: { ok: true, stats, settings } oppure { ok: false, error }
@@ -388,9 +394,9 @@ Object.assign(I18N.en, {
   opt_aids: "VISUAL AIDS", // [v1.8.0]
   opt_autofs: "AUTO FULL SCREEN",
   opt_sens: "Sensitivity (mouse / touch)",
-  opt_dash: "DASH (EXPERIMENTAL)", // [v1.9.2]
+  opt_dash: "DASH", // [v1.9.2]; [v1.9.4] ufficiale
   opt_note:
-    "These options never change the rules: the Daily stays the same for everyone. Only exception: the experimental Dash (Classic, Daily and Practice).",
+    "These options never change the rules: the Daily stays the same for everyone. Only exception: turning off the Dash (Classic, Daily and Practice).",
   data_info: "Move your progress between Itch.io, the website and the Windows app.",
   export: "EXPORT PROGRESS",
   import: "IMPORT CODE",
@@ -433,9 +439,9 @@ Object.assign(I18N.it, {
   opt_aids: "AIUTI VISIVI", // [v1.8.0]
   opt_autofs: "SCHERMO INTERO AUTOMATICO",
   opt_sens: "Sensibilità (mouse / touch)",
-  opt_dash: "DASH (SPERIMENTALE)", // [v1.9.2]
+  opt_dash: "DASH", // [v1.9.2]; [v1.9.4] ufficiale
   opt_note:
-    "Queste opzioni non cambiano le regole: la Giornaliera resta uguale per tutti. Unica eccezione: il Dash sperimentale (Classic, Giornaliera e Allenamento).",
+    "Queste opzioni non cambiano le regole: la Giornaliera resta uguale per tutti. Unica eccezione: spegnere il Dash (Classic, Giornaliera e Allenamento).",
   data_info: "Porta i tuoi progressi tra Itch.io, il sito e l'app per Windows.",
   export: "ESPORTA PROGRESSI",
   import: "IMPORTA CODICE",

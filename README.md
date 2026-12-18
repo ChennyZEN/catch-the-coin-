@@ -18,7 +18,16 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 ## Balance bot
 `npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. A report is made before every release and compared with the previous version.
 
+## Code structure (v1.9.4)
+The game is split into small plain JavaScript files in `src/` (core, render, audio, game, modes, ui, input), loaded by `index.html` in a fixed order; `game.js` keeps only the game loop and the start-up. `node tools/trace.js --compare <folder>` plays fixed-seed runs on two copies of the game and tells whether they behave exactly the same (state, drawing and saves, frame by frame).
+
 ## Version history 
+
+### v1.9.4
+- Dash is now an official mechanic, on by default (you can still turn it off in Settings): a quick 110 px sprint, ready again 5 seconds after use, in Classic, Daily and Practice. Keys W, Up arrow or X
+- Smaller, less intrusive DASH button on touch screens
+- Under the hood: the game code is split into small files (src/), ready for the 2.0 Roguelite mode. The game plays exactly as before
+- [Patch notes](release-notes/v1.9.4.md)
 
 ### v1.9.3
 - Progression: a "Next goals" section in Progress shows your next skin, your next title, achievements and Codex, each with a progress bar; the end-of-run summary shows your closest next goal

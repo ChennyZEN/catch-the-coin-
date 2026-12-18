@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=1.9.3" />
+    <link rel="stylesheet" href="style.css?v=1.9.4" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -32,7 +32,7 @@
     <div id="save-warning" class="hidden" role="alert"></div>
     <div id="game-wrap">
       <button id="btn-pause" class="hidden" aria-label="PAUSE">II</button>
-      <!-- [v1.9.2] Dash sperimentale (solo touch, se attivo nelle Impostazioni) -->
+      <!-- [v1.9.2] Dash (solo touch, se attivo nelle Impostazioni; acceso di default dalla v1.9.4) -->
       <button id="btn-dash" class="hidden" aria-label="DASH">DASH</button>
       <button id="btn-fullscreen" class="hidden" aria-label="FULL SCREEN" title="F">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
@@ -40,7 +40,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.9.3</p>
+        <p class="version">v1.9.4</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <!-- [v1.9.2] START subito sotto il titolo; record, progressi e modalità sotto -->
@@ -271,8 +271,8 @@
         <!-- [v1.8.0] -->
         <button id="btn-aids" class="btn btn-small opt-btn">VISUAL AIDS: ON</button>
         <button id="btn-autofs" class="btn btn-small opt-btn hidden">AUTO FULL SCREEN: ON</button>
-        <!-- [v1.9.2] Dash sperimentale -->
-        <button id="btn-dash-opt" class="btn btn-small opt-btn">DASH (EXPERIMENTAL): OFF</button>
+        <!-- [v1.9.2] Dash; [v1.9.4] ufficiale, acceso di default -->
+        <button id="btn-dash-opt" class="btn btn-small opt-btn">DASH: ON</button>
         <p class="opt-note" data-i18n="opt_note"></p>
         <button id="btn-access-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
@@ -334,9 +334,34 @@
       </div>
     </div>
 
-    <script src="game.js?v=1.9.3"></script>
-    <script src="progress.js?v=1.9.3"></script>
-    <script src="options.js?v=1.9.3"></script>
-    <script src="welcome.js?v=1.9.3"></script>
+    <script src="src/core/canvas.js?v=1.9.4"></script>
+    <script src="src/core/dom.js?v=1.9.4"></script>
+    <script src="src/core/config.js?v=1.9.4"></script>
+    <script src="src/core/i18n.js?v=1.9.4"></script>
+    <script src="src/core/state.js?v=1.9.4"></script>
+    <script src="src/core/storage.js?v=1.9.4"></script>
+    <script src="src/core/rng.js?v=1.9.4"></script>
+    <script src="src/render/sprites.js?v=1.9.4"></script>
+    <script src="src/audio/audio.js?v=1.9.4"></script>
+    <script src="src/render/scenery.js?v=1.9.4"></script>
+    <script src="src/game/difficulty.js?v=1.9.4"></script>
+    <script src="src/game/actions.js?v=1.9.4"></script>
+    <script src="src/game/waves.js?v=1.9.4"></script>
+    <script src="src/modes/practice.js?v=1.9.4"></script>
+    <script src="src/ui/menu.js?v=1.9.4"></script>
+    <script src="src/render/effects.js?v=1.9.4"></script>
+    <script src="src/game/spawn.js?v=1.9.4"></script>
+    <script src="src/ui/buttons.js?v=1.9.4"></script>
+    <script src="src/ui/pwa.js?v=1.9.4"></script>
+    <script src="src/input/input.js?v=1.9.4"></script>
+    <script src="src/game/dash.js?v=1.9.4"></script>
+    <script src="src/game/update.js?v=1.9.4"></script>
+    <script src="src/render/items.js?v=1.9.4"></script>
+    <script src="src/render/hud.js?v=1.9.4"></script>
+    <script src="src/render/scene.js?v=1.9.4"></script>
+    <script src="game.js?v=1.9.4"></script>
+    <script src="progress.js?v=1.9.4"></script>
+    <script src="options.js?v=1.9.4"></script>
+    <script src="welcome.js?v=1.9.4"></script>
   </body>
 </html>

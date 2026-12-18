@@ -373,8 +373,8 @@ function makeAndLoad(search) {
   const ctx = makeContext();
   ctx.location.search = search;
   const ROOT = path.join(__dirname, "..");
-  vm.runInContext(fs.readFileSync(path.join(ROOT, "game.js"), "utf8"), ctx, { filename: "game.js" });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, "progress.js"), "utf8"), ctx, { filename: "progress.js" });
+  for (const f of require("../tools/game-files.js").coreFiles(ROOT).concat(["progress.js"]))
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), ctx, { filename: f });
   return vm.runInContext("PROGRESS_DAY", ctx);
 }
 
@@ -1349,7 +1349,7 @@ for (const missing of ["ctcProgressBackup", "ctcSettings", "highScore", "ctcStat
   check("Menu: titolo senza rimbalzo, la moneta continua a girare", still && spin, JSON.stringify({ still, spin }));
 }
 
-// ---- [v1.9.2] Dash sperimentale, ambienti Fuoco e Ghiaccio, skin Neon, START sotto il titolo ----
+// ---- [v1.9.2] Dash (ufficiale dalla v1.9.4), ambienti Fuoco e Ghiaccio, skin Neon, START sotto il titolo ----
 function dashGame(opts, m) {
   const h = loadGame({ ctcSettings: JSON.stringify(Object.assign({ welcomeDone: true }, opts || {})) });
   vm.runInContext(`selectMode(${JSON.stringify(m || "classic")}); startGame(); countdown = 0; update(STEP);
@@ -1359,19 +1359,37 @@ function dashGame(opts, m) {
 const key = (h, k, repeat) => h.ctx.emit("keydown", { key: k, repeat: !!repeat, target: { tagName: "BODY" }, preventDefault() {} });
 const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" } });
 {
-  // Spento di default: nessuno scatto, nessuna icona, nessun pulsante
-  const h = dashGame();
-  key(h, "x");
+  // [v1.9.4] Dash ufficiale: acceso di default, anche per chi aveva il vecchio "spento di default"
+  // (salvataggio della v1.9.3 senza dashOfficial); spento solo se il giocatore lo sceglie
+  const fresh = dashGame();
+  const old = dashGame({ dash: false }); // impostazioni salvate dalla v1.9.3
+  const off = dashGame({ dash: false, dashOfficial: true }); // spento dal giocatore nella v1.9.4
+  key(off, "x");
   const r = vm.runInContext(`(() => { const x0 = player.x; for (let i = 0; i < 60; i++) update(STEP);
-    return { def: settings.dash, x: player.x === x0, count: dash.count, icon: hudIcons().some((i) => i.kind === "dash"),
-      btn: $("btn-dash").classList.contains("hidden") }; })()`, h.ctx);
+    return { def: settings.dash, x: player.x === x0, count: dash.count, icon: hudIcons().some((i) => i.kind === "dash") }; })()`, off.ctx);
+  const def = [fresh, old].map((g) => vm.runInContext("settings.dash", g.ctx));
+  // la scelta viene salvata con il segno della v1.9.4 e rispettata al riavvio
+  vm.runInContext(`changeSetting("dash", false)`, fresh.ctx);
+  const saved = JSON.parse(fresh.localStorage.getItem("ctcSettings"));
+  const again = loadGame({ ctcSettings: JSON.stringify(saved) });
+  const kept = vm.runInContext("settings.dash", again.ctx);
   const on = ["classic", "daily", "time", "zen"].map((m) => {
-    const g = dashGame({ dash: true }, m);
+    const g = dashGame({}, m);
     return vm.runInContext("dashOn()", g.ctx);
   });
-  check("Dash: spento di default; con l'opzione attivo solo in Classic e Daily (non Time Attack e Zen)",
-    r.def === false && r.x && r.count === 0 && !r.icon && on.join() === "true,true,false,false",
-    JSON.stringify(r) + " modalità=" + on.join());
+  check("Dash ufficiale: acceso di default (anche dopo la v1.9.3), spento solo per scelta e ricordato; solo Classic e Daily (non Time Attack e Zen)",
+    def.join() === "true,true" && r.def === false && r.x && r.count === 0 && !r.icon &&
+      saved.dash === false && saved.dashOfficial === true && kept === false && on.join() === "true,true,false,false",
+    JSON.stringify({ def, off: r, saved: [saved.dash, saved.dashOfficial], kept }) + " modalità=" + on.join());
+}
+{
+  // [v1.9.4] Importa: un salvataggio esportato dalla v1.9.3 (dash spento di default) non spegne il Dash;
+  // uno esportato dalla v1.9.4 con il Dash spento sì
+  const h = loadGame({ ctcSettings: JSON.stringify({ welcomeDone: true }) });
+  const r = vm.runInContext(`({ old: cleanSettings({ dash: false, music: 0.3 }),
+    neu: cleanSettings({ dash: false, dashOfficial: true }) })`, h.ctx);
+  check("Dash ufficiale: l'importazione di un salvataggio della v1.9.3 non lo spegne, quella della v1.9.4 rispetta la scelta",
+    !("dash" in r.old) && r.old.music === 0.3 && r.neu.dash === false && r.neu.dashOfficial === true, JSON.stringify(r));
 }
 {
   // Distanza, durata, direzione e recupero in tempo di gioco; tasto tenuto non ripete
@@ -1396,8 +1414,8 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
     return { c1, ready: dashReady() }; })()`, h.ctx);
   key(h, "w");
   const c2 = vm.runInContext("update(STEP); dash.count", h.ctx);
-  check("Dash: 110 px in 0,09 s di gioco, poi 1,5 s di recupero; tasto tenuto e pressioni durante il recupero ignorati",
-    Math.abs(r.dist - 110) < 6 && Math.abs(r.dur - 0.09) < 0.01 && Math.abs(r.cd - 1.5) < 1e-6 && r.count === 1 &&
+  check("Dash: 110 px in 0,09 s di gioco, poi 5 s di recupero (v1.9.4); tasto tenuto e pressioni durante il recupero ignorati",
+    Math.abs(r.dist - 110) < 6 && Math.abs(r.dur - 0.09) < 0.01 && Math.abs(r.cd - 5) < 1e-6 && r.count === 1 &&
       r2.c1 === 1 && r2.ready && c2 === 2,
     JSON.stringify({ ...r, ...r2, c2 }));
 }
@@ -1737,6 +1755,50 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
   const st2 = h.state;
   check("Impostazioni: scheda Social con il link a Instagram (nuova scheda); Invio sul link non fa altro, Esc torna alle Impostazioni; menu senza logo",
     okHtml && r.shown && r.names && st1 === "social" && st2 === "settings", JSON.stringify({ okHtml, ...r, st1, st2 }));
+}
+
+/* [v1.9.4] Modularizzazione: ogni modulo è caricato una volta sola, esiste, è nella cache offline
+   (sw.js) e nell'exe (package.json), e game.js (ciclo e avvio) viene dopo tutti i moduli */
+{
+  const root = path.join(__dirname, "..");
+  const { scriptFiles, coreFiles, EXTRA_FILES } = require("../tools/game-files.js");
+  const files = scriptFiles(root);
+  const mods = files.filter((f) => f.startsWith("src/"));
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const pkgFiles = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).build.files;
+  const inPkg = (f) => pkgFiles.includes(f) || (f.startsWith("src/") && pkgFiles.includes("src/**/*"));
+  const onDisk = fs.readdirSync(path.join(root, "src"), { recursive: true })
+    .map((f) => "src/" + String(f).replace(/\\/g, "/")).filter((f) => f.endsWith(".js"));
+  const ev = {
+    modules: mods.length,
+    unique: new Set(files).size === files.length,
+    exist: files.every((f) => fs.existsSync(path.join(root, f))),
+    allLoaded: onDisk.every((f) => mods.includes(f)),
+    offline: files.every((f) => sw.includes(`"${f}"`)),
+    exe: files.every(inPkg),
+    order: files.indexOf("game.js") === coreFiles(root).length - 1 &&
+      EXTRA_FILES.every((f) => files.indexOf(f) > files.indexOf("game.js")) && files.indexOf("game.js") > files.indexOf(mods[mods.length - 1])
+  };
+  check("Moduli: caricati una volta, presenti, in cache offline e nell'exe; game.js dopo i moduli",
+    ev.modules >= 20 && ev.unique && ev.exist && ev.allLoaded && ev.offline && ev.exe && ev.order, JSON.stringify(ev));
+}
+{
+  // nessuna doppia registrazione: un solo ascoltatore per evento della finestra e un solo ciclo attivo
+  const counts = {};
+  const h2 = (() => {
+    const { makeContext } = require("./harness.js");
+    const ctx = makeContext({ ctcSettings: JSON.stringify({ welcomeDone: true }) });
+    const seen = {};
+    const add = ctx.addEventListener;
+    ctx.addEventListener = (name, fn) => { seen[name] = (seen[name] || 0) + 1; add(name, fn); };
+    for (const f of require("../tools/game-files.js").scriptFiles(path.join(__dirname, "..")))
+      vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), ctx, { filename: f });
+    return { seen, raf: ctx.__rafQueue.length };
+  })();
+  Object.assign(counts, h2.seen);
+  check("Moduli: nessuna doppia registrazione (un ascoltatore per tasto/finestra) e un solo ciclo di gioco",
+    counts.keydown === 1 && counts.keyup === 1 && counts.blur === 1 && h2.raf === 1,
+    JSON.stringify({ ...counts, cicli: h2.raf }));
 }
 
 require("./sw.js")(check).catch((err) => {

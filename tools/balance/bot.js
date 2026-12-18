@@ -11,7 +11,7 @@ const vm = require("vm");
 const { makeContext } = require("../../tests/harness.js");
 
 const ROOT = path.join(__dirname, "..", "..");
-const GAME_FILES = ["game.js", "progress.js", "options.js", "welcome.js"];
+const GAME_FILES = require("../game-files.js").scriptFiles(ROOT); // [v1.9.4] da index.html
 
 function mulberry32(a) {
   return function () {

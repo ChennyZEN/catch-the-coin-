@@ -47,7 +47,11 @@ jobs:
                    Assets/icon-192.png Assets/icon-512.png Assets/icon-maskable-512.png Assets/exo2.woff2; do
             [ -f "$f" ] || { echo "Missing file: $f"; exit 1; }
           done
-          if grep -En '^(<<<<<<<|=======|>>>>>>>)' index.html style.css game.js progress.js options.js welcome.js sw.js main.js README.md CREDITS.txt; then
+          # [v1.9.4] every script loaded by index.html (src/ modules included) must exist, same case
+          for f in $(grep -oE '<script src="[^"?]+' index.html | sed 's/<script src="//'); do
+            [ -f "$f" ] || { echo "Missing script: $f"; exit 1; }
+          done
+          if grep -rEn '^(<<<<<<<|=======|>>>>>>>)' index.html style.css game.js progress.js options.js welcome.js sw.js main.js README.md CREDITS.txt src; then
             echo "Merge conflict markers found"; exit 1
           fi
           python3 -c "import json; json.load(open('manifest.json')); json.load(open('package.json'))"
@@ -83,12 +87,17 @@ jobs:
           mkdir build
           cp index.html style.css game.js progress.js options.js welcome.js sw.js manifest.json LICENSE CREDITS.txt build/
           cp -r Assets build/
+          cp -r src build/ # [v1.9.4] game modules
           # allinea il parametro ?v= e la versione del service worker
           sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=${VERSION}/g" build/index.html
           sed -i -E "s/const VERSION = \"[0-9]+\.[0-9]+\.[0-9]+\"/const VERSION = \"${VERSION}\"/" build/sw.js
           (cd build && zip -r "../catch-the-coin-v${VERSION}.zip" .)
           unzip -l "catch-the-coin-v${VERSION}.zip"
           unzip -l "catch-the-coin-v${VERSION}.zip" | grep -qE ' index\.html$'
+          # [v1.9.4] the zip must contain every script loaded by index.html
+          for f in $(grep -oE '<script src="[^"?]+' build/index.html | sed 's/<script src="//'); do
+            unzip -l "catch-the-coin-v${VERSION}.zip" | grep -qF " $f" || { echo "Zip without $f"; exit 1; }
+          done
 
       - name: Keep the zip as workflow artifact
         uses: actions/upload-artifact@v4

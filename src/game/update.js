@@ -1,0 +1,303 @@
+/* Catch the Coin - logica di gioco (update)
+   [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
+   condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
+
+// ---- LOGICA ----
+function movePlayer(dt) {
+  const maxSpeed = currentPlayerSpeed();
+  let dir = 0;
+  if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dir -= 1;
+  if (keys["ArrowRight"] || keys["d"] || keys["D"]) dir += 1;
+  if (dir !== 0) dash.face = dir; // [v1.9.2]
+  else if (Math.abs(player.vx) > 20) dash.face = Math.sign(player.vx);
+  if (updateDash(dt, dir)) return; // [v1.9.2] durante lo scatto il movimento normale è sospeso
+
+  let desired = 0;
+  if (dir !== 0) {
+    desired = dir * maxSpeed;
+    targetX = null;
+  } else if (targetX !== null) {
+    const diff = targetX - player.x;
+    desired =
+      Math.abs(diff) < 0.5
+        ? 0
+        : Math.max(-maxSpeed, Math.min(maxSpeed, diff * CONFIG.followGain * settings.sensitivity)); // [v1.7.2]
+  }
+
+  player.vx += (desired - player.vx) * (1 - Math.exp(-CONFIG.accel * dt));
+  if (desired === 0 && Math.abs(player.vx) < 1) player.vx = 0;
+  player.x += (player.vx + windCur) * dt; // [v1.7.0] il vento spinge il personaggio
+
+  if (player.x < 0) {
+    player.x = 0;
+    player.vx = 0;
+  } else if (player.x > FIELD_W - player.w) {
+    player.x = FIELD_W - player.w;
+    player.vx = 0;
+  }
+
+  const targetLean = Math.max(-1, Math.min(1, player.vx / maxSpeed)) * 0.2;
+  player.lean += (targetLean - player.lean) * Math.min(1, dt * 12);
+
+  dustTimer -= dt;
+  if (!lowFx && Math.abs(player.vx) > 260 && dustTimer <= 0) {
+    dustTimer = 0.045;
+    particles.push({
+      x: player.x + player.w / 2 - Math.sign(player.vx) * player.w * 0.3,
+      y: player.y + player.h - 2,
+      vx: -player.vx * 0.12,
+      vy: -15 - Math.random() * 25,
+      g: 0,
+      life: 0.28,
+      max: 0.28,
+      size: 2 + Math.random() * 2,
+      color: "#cbb8ff"
+    });
+  }
+}
+
+function update(dt) {
+  // [v1.7.0] fermo immagine: la logica si ferma per un istante
+  if (hitStop > 0 && (state === "playing" || state === "dying")) {
+    hitStop -= dt;
+    return;
+  }
+  if (state === "countdown") {
+    movePlayer(dt);
+    countdown -= dt;
+    const n = Math.ceil(countdown);
+    if (n > 0 && n !== lastCount) {
+      lastCount = n;
+      SFX.tick();
+    }
+    if (countdown <= 0) {
+      state = "playing";
+      goFlash = 0.6;
+      SFX.go();
+      if (mode === "practice") practiceWave(); // [v1.9.1] la prima ondata parte al VIA
+    }
+    updateEffects(dt);
+    return;
+  }
+  if (state === "dying") {
+    dyingTimer -= dt;
+    const sdt = dt * CONFIG.deathSlow; // morte al rallentatore
+    updateEffects(sdt);
+    updateShards(sdt);
+    if (dyingTimer <= 0) finishGame();
+    return;
+  }
+  if (state !== "playing") return;
+
+  updateEffects(dt);
+  movePlayer(dt);
+  runTime += dt;
+  if (mode !== "practice") extHook("welcome", "tick", dt); // [v1.7.2] suggerimenti della prima volta
+  invuln = Math.max(0, invuln - dt);
+  const hadMagnet = magnetTimer > 0, // [v1.8.3]
+    hadSlow = slowTimer > 0;
+  magnetTimer = Math.max(0, magnetTimer - dt);
+  slowTimer = Math.max(0, slowTimer - dt);
+  if (hadMagnet && magnetTimer === 0) bonusOver("magnet");
+  if (hadSlow && slowTimer === 0) bonusOver("slow");
+  slowCur +=
+    ((slowTimer > 0 ? CONFIG.slowFactor : 1) - slowCur) * (1 - Math.exp(-CONFIG.slowEase * dt));
+  calmTimer = Math.max(0, calmTimer - dt);
+  grazeTimer = Math.max(0, grazeTimer - dt);
+  if (grazeTimer === 0) grazeChain = 0;
+
+  // frenesia in corso
+  if (feverTimer > 0) {
+    feverTimer -= dt;
+    feverMeter = Math.max(0, feverTimer / CONFIG.feverTime);
+    if (feverTimer <= 0) {
+      feverTimer = 0;
+      feverMeter = 0;
+      bonusOver("fever"); // [v1.8.3]
+      SFX.feverEnd();
+      applyMusicRate();
+    }
+  }
+
+  updateWind(dt);
+  updateBonusAlerts(); // [v1.8.3]
+
+  if (mode === "time" || mode === "zen") {
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      endRun("time");
+      return;
+    }
+  }
+
+  if (wavePending) {
+    waveTimer -= dt;
+    if (waveTimer <= 0) {
+      wavePending = false;
+      spawnWave();
+    }
+  }
+
+  // [v1.9.1] in Allenamento arrivano solo gli oggetti dell'ondata scelta
+  if (mode !== "practice") {
+    spawnTimer += dt;
+    if (spawnTimer >= currentSpawnInterval()) {
+      spawnTimer = 0;
+      const count = Math.random() < CONFIG.burstChance ? 2 + Math.floor(Math.random() * 2) : 1;
+      for (let i = 0; i < count; i++) spawnItem();
+    }
+  }
+
+  const fall = currentFall() * slowCur;
+  const pcx = player.x + player.w / 2;
+  const pcy = player.y + player.h / 2;
+  const magR = CONFIG.magnetRadius * (feverActive() ? CONFIG.feverMagnetMul : 1);
+  const magP = CONFIG.magnetPull * (feverActive() ? 1.3 : 1);
+  const magnetOn = magnetTimer > 0 || feverActive();
+  for (const it of items) {
+    if (it.delay > 0) {
+      it.delay -= dt;
+      continue;
+    }
+    it.age += dt;
+    if (it.bad && !it.seen) {
+      it.seen = true; // [v1.7.2] il pipistrello è comparso: scheda del Codex
+      codexSeen(it.kind);
+    }
+    it.y += fall * it.speedMul * dt;
+    if (it.kind === "zig") it.x = it.baseX + Math.sin(it.age * 3.2 + it.phase) * it.amp;
+    if (magnetOn && (it.kind === "coin" || it.kind === "gold")) {
+      const dx = pcx - (it.x + it.size / 2);
+      const dy = pcy - (it.y + it.size / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist < magR && dist > 1) {
+        it.x += (dx / dist) * magP * dt;
+        it.y += (dy / dist) * magP * dt;
+      }
+    }
+  }
+
+  let dead = false;
+  const pBox = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
+  items = items.filter((it) => {
+    if (it.delay > 0) return true;
+    const iBox = box(it.x, it.y, it.size, it.size, it.bad ? batHitboxNow() : CONFIG.coinHitbox);
+    if (overlaps(pBox, iBox)) {
+      const cx = it.x + it.size / 2;
+      const cy = it.y + it.size / 2;
+      if (it.bad) {
+        if (shield) {
+          shield = false;
+          run.shieldSaves++;
+          SFX.shieldBreak();
+          burst(cx, cy, "#4cc9f0", 20);
+          popup(cx, cy, t("shield") + "!", "#4cc9f0");
+          shake = 6;
+          hitStop = Math.max(hitStop, CONFIG.hitStopShield);
+          vibrate(80); // [v1.7.2]
+          checkAch();
+        } else if (invuln > 0) {
+          return true;
+        } else if (mode === "time") {
+          timeLeft = Math.max(0, timeLeft - CONFIG.timePenalty);
+          invuln = CONFIG.invulnTime;
+          if (!feverActive()) feverMeter *= 0.5;
+          SFX.hit();
+          burst(cx, cy, "#f72585", 18);
+          popup(pcx, player.y, "-" + CONFIG.timePenalty + "s", "#ff4d6d");
+          shake = 8;
+          flash = 0.5;
+          streak = 0;
+          vibrate(120); // [v1.7.2]
+        } else {
+          lives--;
+          SFX.hit();
+          burst(cx, cy, "#f72585", 18);
+          shake = 10;
+          flash = 0.8;
+          streak = 0;
+          if (lives <= 0) dead = true;
+        }
+      } else if (it.power) {
+        activatePowerup(it.kind);
+        if (mode !== "practice") stats.powerups++; // [v1.9.1]
+        run.powerups++;
+        player.pop = 1.2;
+        burst(cx, cy, "#ffffff", 14);
+        popup(cx, cy, t(it.kind), "#ffffff");
+      } else {
+        // [v1.9.1] in Allenamento la difficoltà resta quella scelta e le statistiche non cambiano
+        const practicing = mode === "practice";
+        if (!practicing) coinsCaught++;
+        streak++;
+        run.coins++;
+        if (!practicing) {
+          stats.coins++;
+          stats.bestStreak = Math.max(stats.bestStreak, streak);
+        }
+        run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
+        codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
+        if (streak === CONFIG.comboStep) codexSeen("combo");
+        const value = (it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult();
+        score += value;
+        player.pop = it.kind === "gold" ? 1.3 : 1;
+        if (it.kind === "gold") {
+          if (!practicing) stats.gold++;
+          run.gold++;
+          SFX.gold();
+          hitStop = Math.max(hitStop, CONFIG.hitStopGold);
+          vibrate(20); // [v1.7.2]
+          burst(cx, cy, "#fff6a8", 18);
+          collectPopup(cx, cy, value, true); // [v1.8.3] raccolte ravvicinate raggruppate
+        } else {
+          SFX.collect(Math.pow(2, Math.min(streak, 12) / 12));
+          burst(cx, cy, "#ffd60a", 10);
+          collectPopup(cx, cy, value, false); // [v1.8.3]
+        }
+        addFever(it.kind === "gold" ? CONFIG.feverGold : CONFIG.feverCoin);
+        if (Math.floor(coinsCaught / CONFIG.stageSize) > stage) {
+          stage = Math.floor(coinsCaught / CONFIG.stageSize);
+          startStage();
+        }
+        checkSkinUnlocks();
+        checkAch();
+      }
+      return false;
+    }
+
+    // [v1.9.1] un passaggio durante l'invulnerabilità non conta come Perfect Dodge
+    if (it.bad && invuln > 0) it.noPerfect = true;
+    // [v1.9.2] nemmeno un passaggio durante lo scatto (pipistrello all'altezza del personaggio)
+    if (it.bad && dash.moved && iBox.y < pBox.y + pBox.h && iBox.y + iBox.h > pBox.y)
+      it.noPerfect = true;
+    // [v1.7.0] near-miss: misura la distanza minima mentre il pipistrello ti passa accanto
+    if (it.bad && !it.grazed && invuln <= 0) {
+      if (iBox.y < pBox.y + pBox.h && iBox.y + iBox.h > pBox.y) {
+        const gapX = Math.max(pBox.x - (iBox.x + iBox.w), iBox.x - (pBox.x + pBox.w), 0);
+        if (gapX < it.minGap) it.minGap = gapX;
+      } else if (iBox.y >= pBox.y + pBox.h) {
+        it.grazed = true; // controllato una volta sola
+        // [v1.9.1] Perfect Dodge: il pipistrello è passato del tutto, senza impatto, a non più di
+        // perfectDodgeDist px dal bordo della hitbox. Uno per pipistrello. Solo scritta e suono:
+        // nelle modalità lo sfioro dà gli stessi punti di prima; in Allenamento nessun punto.
+        const perfect = !it.noPerfect && it.minGap <= CONFIG.perfectDodgeDist;
+        const graze = it.minGap > 0 && it.minGap <= CONFIG.grazeDist;
+        if (mode === "practice" ? perfect : perfect && !graze) registerPerfectDodge();
+        else if (graze) registerGraze(perfect);
+      }
+    }
+
+    if (it.y > FIELD_H) {
+      if (it.kind === "coin" || it.kind === "gold") {
+        streak = 0;
+        if (!feverActive()) feverMeter = Math.max(0, feverMeter - CONFIG.feverMissLoss);
+      }
+      return false;
+    }
+    return true;
+  });
+
+  if (dead) endRun("bat");
+  else if (mode === "practice") updatePractice(dt); // [v1.9.1]
+}

@@ -1,11 +1,36 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.9.3";
+const VERSION = "1.9.4";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
   "./",
   "index.html",
   "style.css",
+  "src/core/canvas.js",
+  "src/core/dom.js",
+  "src/core/config.js",
+  "src/core/i18n.js",
+  "src/core/state.js",
+  "src/core/storage.js",
+  "src/core/rng.js",
+  "src/render/sprites.js",
+  "src/audio/audio.js",
+  "src/render/scenery.js",
+  "src/game/difficulty.js",
+  "src/game/actions.js",
+  "src/game/waves.js",
+  "src/modes/practice.js",
+  "src/ui/menu.js",
+  "src/render/effects.js",
+  "src/game/spawn.js",
+  "src/ui/buttons.js",
+  "src/ui/pwa.js",
+  "src/input/input.js",
+  "src/game/dash.js",
+  "src/game/update.js",
+  "src/render/items.js",
+  "src/render/hud.js",
+  "src/render/scene.js",
   "game.js",
   "progress.js",
   "options.js",
