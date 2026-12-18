@@ -29,6 +29,7 @@ const ASSETS = [
   "src/game/dash.js",
   "src/game/update.js",
   "src/render/items.js",
+  "src/render/hud.js",
   "game.js",
   "progress.js",
   "options.js",
