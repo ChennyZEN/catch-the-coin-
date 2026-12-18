@@ -373,8 +373,8 @@ function makeAndLoad(search) {
   const ctx = makeContext();
   ctx.location.search = search;
   const ROOT = path.join(__dirname, "..");
-  vm.runInContext(fs.readFileSync(path.join(ROOT, "game.js"), "utf8"), ctx, { filename: "game.js" });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, "progress.js"), "utf8"), ctx, { filename: "progress.js" });
+  for (const f of require("../tools/game-files.js").coreFiles(ROOT).concat(["progress.js"]))
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), ctx, { filename: f });
   return vm.runInContext("PROGRESS_DAY", ctx);
 }
 

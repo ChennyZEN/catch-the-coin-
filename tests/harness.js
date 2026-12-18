@@ -180,11 +180,12 @@ function makeContext(preStore) {
   return sandbox;
 }
 
-// [v1.7.2] files: quali file caricare dopo game.js (predefinito: tutti, come in index.html)
-const GAME_FILES = ["progress.js", "options.js", "welcome.js"];
+// [v1.7.2] files: quali file facoltativi caricare dopo il nucleo (predefinito: tutti, come in index.html)
+// [v1.9.4] il nucleo e l'ordine vengono da index.html (tools/game-files.js)
+const { coreFiles, EXTRA_FILES } = require("../tools/game-files.js");
 function loadGame(preStore, files) {
   const ctx = makeContext(preStore);
-  for (const name of ["game.js"].concat(files || GAME_FILES)) {
+  for (const name of coreFiles(ROOT).concat(files || EXTRA_FILES)) {
     const src = fs.readFileSync(path.join(ROOT, name), "utf8");
     vm.runInContext(src, ctx, { filename: name });
   }
