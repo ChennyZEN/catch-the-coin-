@@ -373,7 +373,7 @@ function drawBossHud() {
   ctx.textAlign = "center";
   ctx.font = uiFont(13);
   hudText(
-    bossGlitchText(t("boss_name")),
+    bossGlitchText(t("boss_hud")), // [v2.0.1] nome corto: in alto c'è poco spazio fra punti e velocità
     FIELD_W / 2,
     24,
     boss.phase === 2 ? "#ff4d6d" : "#ffffff"

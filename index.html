@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=2.0.0" />
+    <link rel="stylesheet" href="style.css?v=2.0.1" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -40,7 +40,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v2.0.0</p>
+        <p class="version">v2.0.1</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <!-- [v1.9.2] START subito sotto il titolo; record, progressi e modalità sotto -->
@@ -227,9 +227,13 @@
           /></label>
         </div>
         <p class="setting-label" data-i18n="language">Language</p>
-        <div class="row-buttons">
+        <!-- [v2.0.1] cinque lingue su una sola riga (pulsanti più compatti) -->
+        <div class="row-buttons lang-row">
           <button class="btn btn-small lang-btn" data-lang="en">English</button>
           <button class="btn btn-small lang-btn" data-lang="it">Italiano</button>
+          <button class="btn btn-small lang-btn" data-lang="es">Español</button>
+          <button class="btn btn-small lang-btn" data-lang="de">Deutsch</button>
+          <button class="btn btn-small lang-btn" data-lang="fr">Français</button>
         </div>
         <!-- [v1.7.2] altre impostazioni in due schermate (RESET DATA è in Salvataggi) -->
         <button id="btn-access" class="btn btn-small" data-i18n="access">
@@ -246,7 +250,7 @@
           <p>Menu music: Crystal Cave (song18) - The Cynic Project / pixelsphere.org (CC0)</p>
           <p>Game music: Enchanted Tiki 86 - cynicmusic.com (CC0)</p>
           <p>Game music 2: Neon Overdrive - ChennyZEN, made with Google Lyria 4 (AI)</p>
-          <p>Boss music: The Hollow Protocol / Hollow Protocol - ChennyZEN, made with Google Lyria 4 (AI)</p>
+          <p>Boss music: The Hollow Protocol / The Hollow Protocol (Corrupted) - ChennyZEN, made with Google Lyria 4 (AI)</p>
           <p>Font: Exo 2 - The Exo 2 Project Authors (SIL OFL 1.1)</p>
         </div>
         <button id="btn-settings-back" class="btn btn-primary" data-i18n="back">BACK</button>
@@ -372,37 +376,40 @@
       </div>
     </div>
 
-    <script src="src/core/canvas.js?v=2.0.0"></script>
-    <script src="src/core/dom.js?v=2.0.0"></script>
-    <script src="src/core/config.js?v=2.0.0"></script>
-    <script src="src/core/i18n.js?v=2.0.0"></script>
-    <script src="src/core/state.js?v=2.0.0"></script>
-    <script src="src/core/storage.js?v=2.0.0"></script>
-    <script src="src/core/rng.js?v=2.0.0"></script>
-    <script src="src/render/sprites.js?v=2.0.0"></script>
-    <script src="src/audio/audio.js?v=2.0.0"></script>
-    <script src="src/render/scenery.js?v=2.0.0"></script>
-    <script src="src/game/difficulty.js?v=2.0.0"></script>
-    <script src="src/game/actions.js?v=2.0.0"></script>
-    <script src="src/game/waves.js?v=2.0.0"></script>
-    <script src="src/modes/practice.js?v=2.0.0"></script>
-    <script src="src/ui/menu.js?v=2.0.0"></script>
-    <script src="src/modes/expedition.js?v=2.0.0"></script>
-    <script src="src/render/effects.js?v=2.0.0"></script>
-    <script src="src/game/spawn.js?v=2.0.0"></script>
-    <script src="src/ui/buttons.js?v=2.0.0"></script>
-    <script src="src/ui/pwa.js?v=2.0.0"></script>
-    <script src="src/input/input.js?v=2.0.0"></script>
-    <script src="src/game/dash.js?v=2.0.0"></script>
-    <script src="src/game/boss.js?v=2.0.0"></script>
-    <script src="src/game/update.js?v=2.0.0"></script>
-    <script src="src/render/items.js?v=2.0.0"></script>
-    <script src="src/render/hud.js?v=2.0.0"></script>
-    <script src="src/render/boss.js?v=2.0.0"></script>
-    <script src="src/render/scene.js?v=2.0.0"></script>
-    <script src="game.js?v=2.0.0"></script>
-    <script src="progress.js?v=2.0.0"></script>
-    <script src="options.js?v=2.0.0"></script>
-    <script src="welcome.js?v=2.0.0"></script>
+    <script src="src/core/canvas.js?v=2.0.1"></script>
+    <script src="src/core/dom.js?v=2.0.1"></script>
+    <script src="src/core/config.js?v=2.0.1"></script>
+    <script src="src/core/i18n.js?v=2.0.1"></script>
+    <script src="src/lang/es.js?v=2.0.1"></script>
+    <script src="src/lang/de.js?v=2.0.1"></script>
+    <script src="src/lang/fr.js?v=2.0.1"></script>
+    <script src="src/core/state.js?v=2.0.1"></script>
+    <script src="src/core/storage.js?v=2.0.1"></script>
+    <script src="src/core/rng.js?v=2.0.1"></script>
+    <script src="src/render/sprites.js?v=2.0.1"></script>
+    <script src="src/audio/audio.js?v=2.0.1"></script>
+    <script src="src/render/scenery.js?v=2.0.1"></script>
+    <script src="src/game/difficulty.js?v=2.0.1"></script>
+    <script src="src/game/actions.js?v=2.0.1"></script>
+    <script src="src/game/waves.js?v=2.0.1"></script>
+    <script src="src/modes/practice.js?v=2.0.1"></script>
+    <script src="src/ui/menu.js?v=2.0.1"></script>
+    <script src="src/modes/expedition.js?v=2.0.1"></script>
+    <script src="src/render/effects.js?v=2.0.1"></script>
+    <script src="src/game/spawn.js?v=2.0.1"></script>
+    <script src="src/ui/buttons.js?v=2.0.1"></script>
+    <script src="src/ui/pwa.js?v=2.0.1"></script>
+    <script src="src/input/input.js?v=2.0.1"></script>
+    <script src="src/game/dash.js?v=2.0.1"></script>
+    <script src="src/game/boss.js?v=2.0.1"></script>
+    <script src="src/game/update.js?v=2.0.1"></script>
+    <script src="src/render/items.js?v=2.0.1"></script>
+    <script src="src/render/hud.js?v=2.0.1"></script>
+    <script src="src/render/boss.js?v=2.0.1"></script>
+    <script src="src/render/scene.js?v=2.0.1"></script>
+    <script src="game.js?v=2.0.1"></script>
+    <script src="progress.js?v=2.0.1"></script>
+    <script src="options.js?v=2.0.1"></script>
+    <script src="welcome.js?v=2.0.1"></script>
   </body>
 </html>

@@ -1332,3 +1332,15 @@ body.boss-corrupt #btn-pause {
     animation: none;
   }
 }
+
+/* ---- v2.0.1 ---- */
+/* cinque lingue su una sola riga: pulsanti più compatti, così INDIETRO resta visibile senza scorrere */
+.row-buttons.lang-row {
+  flex-wrap: nowrap;
+  gap: calc(var(--u) * 1.2);
+}
+.row-buttons.lang-row .btn-small {
+  font-size: calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6);
+  letter-spacing: 0.02em;
+}

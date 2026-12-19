@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "2.0.0";
+const VERSION = "2.0.1";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -10,6 +10,9 @@ const ASSETS = [
   "src/core/dom.js",
   "src/core/config.js",
   "src/core/i18n.js",
+  "src/lang/es.js", // [v2.0.1] spagnolo
+  "src/lang/de.js", // [v2.0.1] tedesco
+  "src/lang/fr.js", // [v2.0.1] francese
   "src/core/state.js",
   "src/core/storage.js",
   "src/core/rng.js",

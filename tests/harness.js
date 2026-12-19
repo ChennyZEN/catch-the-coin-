@@ -102,7 +102,7 @@ function makeContext(preStore) {
           return b;
         });
       if (sel === ".lang-btn") {
-        return ["en", "it"].map((l) => { const b = makeElement("button"); b.dataset.lang = l; return b; });
+        return ["en", "it", "es", "de", "fr"].map((l) => { const b = makeElement("button"); b.dataset.lang = l; return b; });
       }
       if (sel === ".vol-music" || sel === ".vol-sfx") return [makeElement("input"), makeElement("input")];
       return [];

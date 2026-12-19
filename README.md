@@ -23,6 +23,12 @@ The game is split into small plain JavaScript files in `src/` (core, render, aud
 
 ## Version history 
 
+### v2.0.1
+- Three new languages: **Spanish, German and French** (five in total, chosen automatically from your browser and changeable in Settings)
+- The "King" skin is cleaner: the black smoke aura around the character is gone (the boss keeps his)
+- Boss music credits: "The Hollow Protocol" (phase 1) and "The Hollow Protocol (Corrupted)" (phase 2)
+- [Patch notes](release-notes/v2.0.1.md)
+
 ### v2.0.0
 - New mode **Expedition** (roguelite): 3 sectors of 3 stages each (25 coins per stage), then the boss. After the first two sectors you pick 1 card out of 3: boons, a rare card, or risk/reward pacts that make you stronger with a curse. A winning run lasts about 5-7 minutes; the Dash is not available here
 - The first boss, **the Bat King**: a huge black bat with a crown, fought in a gothic castle under constant lightning. Coins are your weapon (golden coins hit 3). Two phases with their own horror soundtrack; below 25% HP the King corrupts the screen, the coins and the music itself
@@ -163,7 +169,10 @@ The game is split into small plain JavaScript files in `src/` (core, render, aud
 - First public release
 
 ## Roadmap
-- Shareable results, seeded challenges and more languages
+- Expedition for everyone: an easier level for new players, Ascension levels and resuming a run
+- New enemies, a mini-boss and more cards
+- Daily Expedition and shareable run codes
+- Controller support and a second boss
 
 ## Feedback
 Suggestions and bug reports are welcome on the Itch.io page or through GitHub issues.
@@ -173,7 +182,7 @@ Suggestions and bug reports are welcome on the Itch.io page or through GitHub is
 - Menu music: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
 - Gameplay music: "Enchanted Tiki 86" - cynicmusic.com (CC0)
 - Gameplay music 2: "Neon Overdrive" - ChennyZEN, made with Google Lyria 4 (AI-generated)
-- Boss music: "The Hollow Protocol" / "Hollow Protocol" - ChennyZEN, made with Google Lyria 4 (AI-generated)
+- Boss music: "The Hollow Protocol" / "The Hollow Protocol (Corrupted)" - ChennyZEN, made with Google Lyria 4 (AI-generated)
 - Font: "Exo 2" - The Exo 2 Project Authors (SIL Open Font License 1.1)
 
 ## License

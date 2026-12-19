@@ -1802,6 +1802,7 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
 }
 
 require("./expedition.js")(check); // [v2.0.0]
+require("./languages.js")(check); // [v2.0.1]
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {

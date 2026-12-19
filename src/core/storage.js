@@ -4,11 +4,9 @@
 
 // ---- IMPOSTAZIONI E STATISTICHE (salvate nel browser) ----
 function detectLang() {
-  return String(navigator.language || "en")
-    .toLowerCase()
-    .startsWith("it")
-    ? "it"
-    : "en";
+  // [v2.0.1] cinque lingue: la prima del browser che il gioco conosce, altrimenti inglese
+  const code = String(navigator.language || "en").toLowerCase().slice(0, 2);
+  return LANGS.includes(code) ? code : "en";
 }
 // [v1.7.2] dispositivo touch: la vibrazione parte accesa solo qui
 const IS_TOUCH =
@@ -46,7 +44,7 @@ try {
     if (typeof saved.sound === "boolean") settings.sound = saved.sound;
     if (typeof saved.biomeFx === "boolean") settings.biomeFx = saved.biomeFx;
     if (MODES.includes(saved.mode)) settings.mode = saved.mode;
-    if (saved.lang === "en" || saved.lang === "it") settings.lang = saved.lang;
+    if (LANGS.includes(saved.lang)) settings.lang = saved.lang; // [v2.0.1] anche es, de, fr
     if (SKINS.some((s) => s.id === saved.skin)) settings.skin = saved.skin;
     // [v1.7.2]
     if (["auto", "high", "low"].includes(saved.quality)) settings.quality = saved.quality;
@@ -147,11 +145,7 @@ function showSaveWarning(kind) {
   const box = $("save-warning");
   if (!box || reloadingSave) return;
   const conflict = kind === "conflict";
-  box.textContent = lang === "it"
-    ? (conflict ? "Dati cambiati in un’altra scheda. Esporta i progressi locali e ricarica." :
-      "Salvataggio non riuscito. Esporta i progressi prima di uscire.")
-    : (conflict ? "Data changed in another tab. Export local progress and reload." :
-      "Save failed. Export your progress before leaving.");
+  box.textContent = t(conflict ? "save_conflict" : "save_failed"); // [v2.0.1] testi in i18n, tutte le lingue
   box.classList.remove("hidden");
   clearTimeout(saveWarningTimer);
   saveWarningTimer = setTimeout(() => box.classList.add("hidden"), 7000);
