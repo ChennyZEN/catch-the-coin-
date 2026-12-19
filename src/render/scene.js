@@ -76,10 +76,8 @@ function drawScene() {
     const skinId = skin.id;
     const neonSkin = skinId === "neon" || skinId === "rainbow" || skinId === "king"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
     if (skinId === "neon") neonGlow(dash.t > 0 ? NEON.cyan : NEON.pink, 10);
-    else if (skinId === "king") {
-      drawKingAura(); // [v2.0.0] aura nera della skin del Re, con il bordo rosso
-      neonGlow("#b0001e", 10);
-    } else if (neonSkin) neonGlow(RAINBOW[rainbowIndex()], 10); // [v1.9.3] alone del colore attuale
+    else if (skinId === "king") neonGlow("#b0001e", 10); // [v2.0.1] solo il bordo rosso: l'aura nera è stata tolta
+    else if (neonSkin) neonGlow(RAINBOW[rainbowIndex()], 10); // [v1.9.3] alone del colore attuale
     // [v2.0.0] la skin del Re è più alta (la corona sta sopra la testa): la hitbox non cambia
     const extra = skin.extraTop ? (player.h * skin.extraTop) / 21 : 0;
     drawSpriteFx(
@@ -416,20 +414,3 @@ function draw() {
 }
 
 let corruptBody = false; // [v2.0.0]
-// [v2.0.0] aura della skin del Re: fumo nero attorno al personaggio (spenta con qualità bassa)
-function drawKingAura() {
-  if (lowFx) return;
-  const cx = player.x + player.w / 2;
-  const cy = player.y + player.h / 2;
-  ctx.save();
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + gameTime * 1.3;
-    const r = 9 + 3 * Math.sin(gameTime * 3 + i);
-    ctx.globalAlpha = 0.3;
-    ctx.fillStyle = i % 3 === 0 ? "#3a0014" : "#000";
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(a) * player.w * 0.52, cy + Math.sin(a) * player.h * 0.5, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}

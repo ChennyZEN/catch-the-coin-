@@ -127,7 +127,7 @@ function makeMusic(src, loop = true) {
   return a;
 }
 // [v2.0.0] musica del Re dei Pipistrelli: due versioni della stessa composizione, lunghe uguali.
-// Fase 1 = "The Hollow Protocol", fase 2 (sotto il 25%) = "Hollow Protocol": il passaggio avviene
+// Fase 1 = "The Hollow Protocol", fase 2 (sotto il 25%) = "The Hollow Protocol (Corrupted)": il passaggio avviene
 // nello stesso punto del brano, così la melodia che il giocatore conosce continua.
 const BOSS_TRACKS = [
   makeMusic("Assets/music_boss1.mp3", true),

@@ -2,7 +2,9 @@
    [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 
-// ---- TESTI (EN / IT) ----
+// ---- TESTI (EN / IT; [v2.0.1] ES, DE, FR in src/lang/) ----
+// [v2.0.1] lingue disponibili, nell'ordine dei pulsanti delle Impostazioni
+const LANGS = ["en", "it", "es", "de", "fr"];
 const I18N = {
   en: {
     start: "START",
@@ -579,4 +581,15 @@ Object.assign(I18N.it, {
   htp_skins:
     "Skin: sblocca nuovi look con le monete totali (500, 1000, 2000 e 3000) in Personalizza. Rainbow cambia colore ogni secondo. La skin del Re è tua quando sconfiggi il Re dei Pipistrelli.",
   htp_keys: "Tasti: P pausa · M muto · F schermo intero · 1-5 scegli modalità · Esc indietro."
+});
+// [v2.0.1] avvisi di salvataggio (prima erano scritti in storage.js solo in inglese e italiano)
+Object.assign(I18N.en, {
+  save_conflict: "Data changed in another tab. Export local progress and reload.",
+  save_failed: "Save failed. Export your progress before leaving.",
+  boss_hud: "THE BAT KING" // nome del Re nell'HUD in alto (al centro, largo al massimo come la sua barra)
+});
+Object.assign(I18N.it, {
+  save_conflict: "Dati cambiati in un’altra scheda. Esporta i progressi locali e ricarica.",
+  save_failed: "Salvataggio non riuscito. Esporta i progressi prima di uscire.",
+  boss_hud: "IL RE DEI PIPISTRELLI"
 });

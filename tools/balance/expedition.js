@@ -202,7 +202,7 @@ function finish() {
   const runs = results.filter((r) => !r.tag && !r.crashed);
   const out = [];
   const blocks = [], warns = [];
-  out.push(`# Spedizione v2.0.0 - bot (${runs.length} corse, ${Math.round((Date.now() - t0) / 1000)} s)`);
+  out.push(`# Spedizione v${require("../../package.json").version} - bot (${runs.length} corse, ${Math.round((Date.now() - t0) / 1000)} s)`);
   out.push("");
   out.push("| profilo | corse | arrivano al Re | fase 2 | vittorie | durata vittoria (mediana) | settore di caduta più comune |");
   out.push("|---|---|---|---|---|---|---|");
@@ -219,6 +219,12 @@ function finish() {
   out.push("");
   out.push(`Scontro con il Re (corse vinte): durata mediana ${bossDur.length ? median(bossDur).toFixed(0) + " s" : "-"}.`);
   // controlli
+  // [v2.0.1] la durata di una corsa vinta deve restare fra 5 e 7 minuti (obiettivo della 2.0; il bot non conta
+  // il tempo delle due scelte di carte, quindi un giocatore vero ci mette un po' di più)
+  const winSec = runs.filter((x) => x.won).map((x) => x.seconds);
+  if (winSec.length && (median(winSec) < 300 || median(winSec) > 420))
+    warns.push(`durata mediana delle corse vinte ${median(winSec).toFixed(0)} s, fuori da 300-420 s (5-7 minuti)`);
+  out.push(`Corse vinte (tutti i profili): durata mediana ${winSec.length ? median(winSec).toFixed(0) + " s" : "-"} (obiettivo 300-420 s).`);
   const crashed = results.filter((r) => r.crashed || r.errors);
   if (crashed.length) blocks.push(`${crashed.length} corse con errori: ${crashed[0].crashed || crashed[0].firstError}`);
   const capped = results.filter((r) => r.capped);

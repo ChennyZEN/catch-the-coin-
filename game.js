@@ -4,7 +4,7 @@
   Musica menu: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
   Musica di gioco: "Enchanted Tiki 86" - cynicmusic.com (CC0)
   Musica di gioco 2: "Neon Overdrive" - ChennyZEN, creata con Google Lyria 4 (IA) [v1.9.1]
-  Musica del boss: "The Hollow Protocol" / "Hollow Protocol" - ChennyZEN, create con Google Lyria 4 (IA) [v2.0.0]
+  Musica del boss: "The Hollow Protocol" / "The Hollow Protocol (Corrupted)" - ChennyZEN, create con Google Lyria 4 (IA) [v2.0.0]
 
   [v1.9.4] Modularizzazione: il codice che stava tutto qui è diviso nei file di src/,
   caricati da index.html PRIMA di questo file e in quest'ordine (l'ordine conta):
