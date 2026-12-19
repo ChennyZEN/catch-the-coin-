@@ -35,9 +35,14 @@ const CODEX = [
   { id: "biome_1", group: "biomes", hint: true },
   { id: "biome_2", group: "biomes", hint: true },
   { id: "biome_3", group: "biomes" }, // [v1.9.2] Fuoco (solo scenario: nessun suggerimento)
-  { id: "biome_4", group: "biomes" } // [v1.9.2] Ghiaccio
+  { id: "biome_4", group: "biomes" }, // [v1.9.2] Ghiaccio
+  // [v2.0.0] Spedizione e Re dei Pipistrelli (si sbloccano solo giocando la Spedizione)
+  { id: "exped", group: "exped" },
+  { id: "pact", group: "exped" },
+  { id: "boss_king", group: "exped" },
+  { id: "boss_corrupt", group: "exped" }
 ];
-const CODEX_GROUPS = ["coins", "bats", "power", "mech", "waves", "biomes"];
+const CODEX_GROUPS = ["coins", "bats", "power", "mech", "waves", "biomes", "exped"];
 const CODEX_BY_ID = {};
 CODEX.forEach((e) => (CODEX_BY_ID[e.id] = e));
 
@@ -82,6 +87,7 @@ function welcomeTick(dt) {
   hintCooldown = Math.max(0, hintCooldown - dt);
   // mai sopra lo striscione dello stage o l'avviso di un'ondata
   if (!hintQueue.length || hintCooldown > 0 || bannerTimer > 0 || wavePending) return;
+  if (typeof boss !== "undefined" && boss.on) return; // [v2.0.0] durante il boss parla solo il boss
   const e = hintQueue.shift();
   const key = e.hint === "wave" ? "hint_wave" : "hint_" + e.id;
   toasts.push({ text: t(key), life: 3.6, color: "#7df9ff" });
@@ -198,6 +204,38 @@ function drawCodexIcon(canvasEl, id, unlocked) {
         c.fill();
       }
     });
+  } else if (id === "boss_king" || id === "boss_corrupt") {
+    // [v2.0.0] il Re (nella scheda della corruzione con le ombre rossa e azzurra)
+    c.fillStyle = id === "boss_corrupt" ? "#2a0812" : "#12051c";
+    c.fillRect(s * 0.04, s * 0.04, s * 0.92, s * 0.92);
+    if (id === "boss_corrupt") {
+      c.globalAlpha = 0.5;
+      drawImg(c, IMG_BOSS, s * 0.06, s * 0.12, s * 0.8, s * 0.75, "#ff1744");
+      drawImg(c, IMG_BOSS, s * 0.14, s * 0.12, s * 0.8, s * 0.75, "#00e5ff");
+      c.globalAlpha = 1;
+    }
+    drawImg(c, IMG_BOSS, s * 0.1, s * 0.12, s * 0.8, s * 0.75, "#000");
+  } else if (id === "exped") {
+    // tre settori e una bandiera
+    c.fillStyle = "#9d4edd";
+    for (let k = 0; k < 3; k++) c.fillRect(s * (0.12 + k * 0.26), s * 0.6, s * 0.2, s * 0.14);
+    c.fillStyle = "#ffd60a";
+    c.fillRect(s * 0.7, s * 0.2, s * 0.04, s * 0.4);
+    c.beginPath();
+    c.moveTo(s * 0.74, s * 0.2);
+    c.lineTo(s * 0.9, s * 0.28);
+    c.lineTo(s * 0.74, s * 0.36);
+    c.fill();
+  } else if (id === "pact") {
+    // pergamena con un sigillo rosso
+    c.fillStyle = "#e8d8b0";
+    c.fillRect(s * 0.22, s * 0.16, s * 0.56, s * 0.66);
+    c.fillStyle = "#7a5a2a";
+    for (const y of [0.3, 0.42, 0.54]) c.fillRect(s * 0.3, s * y, s * 0.4, s * 0.04);
+    c.fillStyle = "#c1121f";
+    c.beginPath();
+    c.arc(s * 0.62, s * 0.7, s * 0.12, 0, Math.PI * 2);
+    c.fill();
   } else if (id.startsWith("biome_")) {
     const b = Number(id.slice(6));
     c.fillStyle = BIOME_COLORS[b] || "#333";
@@ -445,6 +483,16 @@ Object.assign(I18N.en, {
   cxg_mech: "Mechanics",
   cxg_waves: "Waves",
   cxg_biomes: "Zones",
+  cxg_exped: "Expedition", // [v2.0.0]
+  cx_locked_exped: "Not discovered yet: play the Expedition.",
+  cx_exped: "Expedition",
+  cxd_exped: "3 sectors of 3 stages each, a card after the first two, then the Bat King. Own seed and records, no Dash.",
+  cx_pact: "Gifts and pacts",
+  cxd_pact: "Gifts help you for the whole run. Pacts are stronger but bring a curse. Each card has a limit.",
+  cx_boss_king: "The Bat King",
+  cxd_boss_king: "Black, crowned, wrapped in a dark aura. Catch coins to hurt him; every attack is announced.",
+  cx_boss_corrupt: "Corruption",
+  cxd_boss_corrupt: "Below 25% the King corrupts the screen, the coins and his own music. Coins still work the same.",
   cx_locked_coins: "Not discovered yet: keep catching coins.",
   cx_locked_bats: "Not discovered yet: it shows up in later stages.",
   cx_locked_power: "Not discovered yet: grab it when it falls.",
@@ -538,6 +586,16 @@ Object.assign(I18N.it, {
   cxg_mech: "Meccaniche",
   cxg_waves: "Ondate",
   cxg_biomes: "Zone",
+  cxg_exped: "Spedizione", // [v2.0.0]
+  cx_locked_exped: "Non ancora scoperta: gioca la Spedizione.",
+  cx_exped: "Spedizione",
+  cxd_exped: "3 settori da 3 stage, una carta dopo i primi due, poi il Re dei Pipistrelli. Seme e record propri, niente Dash.",
+  cx_pact: "Doni e patti",
+  cxd_pact: "I doni ti aiutano per tutta la corsa. I patti sono più forti ma portano una maledizione. Ogni carta ha un limite.",
+  cx_boss_king: "Il Re dei Pipistrelli",
+  cxd_boss_king: "Nero, incoronato, avvolto da un'aura oscura. Raccogli monete per ferirlo; ogni attacco viene annunciato.",
+  cx_boss_corrupt: "La corruzione",
+  cxd_boss_corrupt: "Sotto il 25% il Re corrompe lo schermo, le monete e la sua stessa musica. Le monete funzionano come prima.",
   cx_locked_coins: "Non ancora scoperta: continua a prendere monete.",
   cx_locked_bats: "Non ancora scoperto: compare negli stage più avanzati.",
   cx_locked_power: "Non ancora scoperto: prendilo quando cade.",

@@ -8,6 +8,8 @@
 // di logica (240/s) e le collisioni sono controllate a ogni passo. Durata e recupero sono in tempo
 // di gioco (fermi in pausa). Un solo scatto per pressione: il tasto tenuto non ne genera altri.
 function dashMode() {
+  // [v2.0.0] mai in Spedizione né nell'Allenamento del boss (decisione dell'utente)
+  if (mode === "practice" && practice.boss) return false;
   return mode === "classic" || mode === "daily" || mode === "practice";
 }
 function dashOn() {

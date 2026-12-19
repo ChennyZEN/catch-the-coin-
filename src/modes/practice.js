@@ -19,6 +19,7 @@ function setPractice(pattern, stageNum, variant) {
 }
 function startPractice() {
   mode = "practice";
+  practice.boss = 0; // [v2.0.0]
   practiceSeed = hashString(
     "ctc-practice-" + practice.pattern + "-" + practice.stage + "-" + practice.variant
   );
@@ -38,11 +39,13 @@ function startPractice() {
   state = "countdown";
 }
 function practiceWave() {
+  if (practice.boss) return startBoss(practice.boss); // [v2.0.0] il Re parte al VIA
   practice.wave++;
   practice.live = true;
   startStage(); // stesso seme per ogni ripetizione: stessa ondata
 }
 function updatePractice(dt) {
+  if (practice.boss) return; // [v2.0.0] lo scontro lo guida src/game/boss.js
   if (practice.live) {
     if (!wavePending && !items.some((it) => it.bad)) {
       practice.live = false;
@@ -84,6 +87,16 @@ function registerPerfectDodge() {
 // fine della sessione (colpito o uscita dalla pausa): si torna alla scelta dell'ondata
 function finishPractice(quit) {
   practice.last = { clears: practice.clears, perfect: practice.perfect, waves: practice.wave };
+  if (practice.boss) {
+    // [v2.0.0] riepilogo dello scontro di prova (niente record, ricompense o Codex)
+    practice.last = {
+      boss: practice.boss,
+      won: practice.bossWon,
+      hp: boss.max ? Math.ceil((boss.hp / boss.max) * 100) : 100,
+      sec: Math.round(boss.time)
+    };
+    resetBoss();
+  }
   practice.live = false;
   state = "practice";
   if (!quit) SFX.gameover();
@@ -99,8 +112,57 @@ function renderPractice() {
   $("pr-stage").textContent = practice.stage;
   $("pr-seed").textContent = "#" + practice.variant;
   const l = practice.last;
-  $("pr-last").textContent = l
-    ? t("pr_last").replace("{c}", l.clears).replace("{p}", l.perfect)
-    : t("pr_none");
+  $("pr-last").textContent = !l
+    ? t("pr_none")
+    : l.boss // [v2.0.0]
+      ? l.won
+        ? t("pr_boss_won").replace("{s}", l.sec)
+        : t("pr_boss_lost").replace("{p}", l.hp)
+      : t("pr_last").replace("{c}", l.clears).replace("{p}", l.perfect);
   $("btn-pause-menu").textContent = t(mode === "practice" ? "pr_exit" : "menu");
+}
+
+// ---- [v2.0.0] ALLENAMENTO DEL BOSS E MINI-TUTORIAL ----
+// Stesse regole dell'Allenamento: seme proprio, nessuna scrittura su record, XP, obiettivi,
+// skin o Codex. Niente Dash. Si può partire dalla fase 1 o direttamente dalla fase 2.
+const BOSS_TUT_STEPS = 5;
+function openBossTutorial(phase) {
+  practice.boss = phase === 2 ? 2 : 1;
+  practice.tutStep = 0;
+  state = "bosstut";
+}
+function renderBossTutorial() {
+  const s = practice.tutStep;
+  $("btut-step").textContent = s + 1 + " / " + BOSS_TUT_STEPS;
+  $("btut-title").textContent = t("btut_t" + (s + 1));
+  $("btut-text").textContent = t("btut_" + (s + 1));
+  $("btn-btut-prev").classList.toggle("hidden", s === 0);
+  $("btn-btut-next").classList.toggle("hidden", s >= BOSS_TUT_STEPS - 1);
+  document.querySelectorAll(".btut-pic").forEach((n) => n.classList.toggle("hidden", Number(n.dataset.step) !== s + 1));
+}
+function bossTutorialStep(d) {
+  practice.tutStep = Math.max(0, Math.min(BOSS_TUT_STEPS - 1, practice.tutStep + d));
+  renderBossTutorial();
+}
+function startBossPractice(phase) {
+  const p = phase === 2 ? 2 : phase === 1 ? 1 : practice.boss || 1;
+  mode = "practice";
+  practiceSeed = hashString("ctc-practice-boss-" + p + "-" + practice.variant);
+  resetGame();
+  practice.boss = p;
+  practice.bossWon = false;
+  // stessa difficoltà della Spedizione davanti al boss (9 stage, 180 monete)
+  stage = CONFIG.expStagesPerSector * CONFIG.expSectors;
+  coinsCaught = stage * CONFIG.stageSize;
+  theme = prevTheme = 5;
+  practice.clears = 0;
+  practice.perfect = 0;
+  practice.wave = 0;
+  practice.live = false;
+  practice.next = 0;
+  restartGameMusic();
+  applyMusicRate();
+  countdown = CONFIG.countdown;
+  lastCount = 0;
+  state = "countdown";
 }

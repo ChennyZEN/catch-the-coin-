@@ -88,7 +88,12 @@ function drawGlint(x, y, r) {
 
 // ---- SKIN ----
 function skinUnlocked(s) {
+  if (s.boss) return UNLOCK_ALL || bossWins() > 0; // [v2.0.0] skin del Re
   return UNLOCK_ALL || stats.coins >= s.need;
+}
+// [v2.0.0] vittorie contro il Re dei Pipistrelli (statistiche della Spedizione)
+function bossWins() {
+  return (stats.exped && Number(stats.exped.wins)) || 0;
 }
 function currentSkin() {
   const s = SKINS.find((k) => k.id === settings.skin);
@@ -156,7 +161,9 @@ function renderSkins() {
         ? t("skin_selected")
         : open
           ? t("skin_select")
-          : t("skin_locked") + ": " + Math.min(stats.coins, s.need) + " / " + s.need;
+          : s.boss
+            ? t("skin_locked_king") // [v2.0.0]
+            : t("skin_locked") + ": " + Math.min(stats.coins, s.need) + " / " + s.need;
     info.append(name, st);
 
     card.append(img, info);

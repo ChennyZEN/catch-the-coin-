@@ -41,9 +41,9 @@ jobs:
           # Linux distingue maiuscole e minuscole, come il server di Itch.io
           for f in index.html style.css game.js progress.js options.js welcome.js sw.js manifest.json main.js package.json package-lock.json \
                    LICENSE CREDITS.txt README.md \
-                   Assets/player.png Assets/player_green.png Assets/player_pink.png Assets/player_neon.png Assets/player_rainbow.png \
-                   Assets/coin.png Assets/bat.png \
-                   Assets/music_menu.mp3 Assets/music_game.mp3 Assets/music_game2.mp3 \
+                   Assets/player.png Assets/player_green.png Assets/player_pink.png Assets/player_neon.png Assets/player_rainbow.png Assets/player_king.png \
+                   Assets/coin.png Assets/bat.png Assets/boss_king.png \
+                   Assets/music_menu.mp3 Assets/music_game.mp3 Assets/music_game2.mp3 Assets/music_boss1.mp3 Assets/music_boss2.mp3 \
                    Assets/icon-192.png Assets/icon-512.png Assets/icon-maskable-512.png Assets/exo2.woff2; do
             [ -f "$f" ] || { echo "Missing file: $f"; exit 1; }
           done

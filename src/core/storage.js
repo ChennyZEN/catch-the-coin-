@@ -33,7 +33,8 @@ const settings = {
   autoFullscreen: IS_TOUCH, // [v1.8.0] schermo intero al primo START (solo touch)
   aids: true, // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
   dash: true, // [v1.9.2] Dash; [v1.9.4] ufficiale: acceso di default
-  dashOfficial: true // [v1.9.4] il valore di "dash" è stato scelto con il Dash ufficiale
+  dashOfficial: true, // [v1.9.4] il valore di "dash" è stato scelto con il Dash ufficiale
+  bossFx: true // [v2.0.0] effetti del boss pieni (fulmini, corruzione); false = ridotti
 };
 let settingsRevision = null;
 try {
@@ -63,6 +64,7 @@ try {
     // quei salvataggi (senza dashOfficial) passano una volta sola al nuovo valore predefinito, acceso.
     // Da qui in poi la scelta del giocatore viene rispettata.
     if (typeof saved.dash === "boolean" && saved.dashOfficial === true) settings.dash = saved.dash;
+    if (typeof saved.bossFx === "boolean") settings.bossFx = saved.bossFx; // [v2.0.0]
   }
 } catch (e) {}
 soundOn = settings.sound;
@@ -99,7 +101,7 @@ function defaultStats() {
     grazes: 0,
     fevers: 0,
     bestRunGrazes: 0,
-    best: { classic: 0, time: 0, zen: 0 },
+    best: { classic: 0, time: 0, zen: 0, expedition: 0 }, // [v2.0.0] + Spedizione
     daily: {},
     ach: {},
     skinSeen: {},
@@ -111,8 +113,30 @@ function defaultStats() {
     missionStreak: 0,
     bestMissionStreak: 0,
     missionLastDay: "",
-    codex: {} // [v1.7.2] schede del Codex scoperte (vedi welcome.js)
+    codex: {}, // [v1.7.2] schede del Codex scoperte (vedi welcome.js)
+    // [v2.0.0] Spedizione: statistiche separate (il record è in best.expedition)
+    exped: defaultExped()
   };
+}
+function defaultExped() {
+  return {
+    runs: 0, // corse finite (vinte o perse)
+    sectors: 0, // settori superati in totale
+    bosses: 0, // volte arrivati al Re dei Pipistrelli
+    wins: 0, // vittorie
+    bestWin: 0, // corsa vinta più veloce (s, 0 = nessuna)
+    pactWin: 0 // patti attivi nella vittoria con più patti
+  };
+}
+// [v2.0.0] solo numeri validi: un salvataggio rovinato non blocca la Spedizione
+function cleanExped(e) {
+  const out = defaultExped();
+  if (!e || typeof e !== "object" || Array.isArray(e)) return out;
+  for (const k of Object.keys(out)) {
+    const v = Number(e[k]);
+    if (Number.isFinite(v) && v >= 0) out[k] = Math.floor(v);
+  }
+  return out;
 }
 let stats = defaultStats();
 // La revisione è il testo esatto letto o scritto da questa scheda, anche per i vecchi salvataggi.
@@ -171,7 +195,8 @@ try {
         } catch (e) {}
       }
       stats = Object.assign(defaultStats(), s);
-      stats.best = Object.assign({ classic: 0, time: 0, zen: 0 }, s.best);
+      stats.best = Object.assign({ classic: 0, time: 0, zen: 0, expedition: 0 }, s.best);
+      stats.exped = cleanExped(s.exped); // [v2.0.0]
       stats.daily = s.daily || {};
       stats.ach = s.ach || {};
       stats.skinSeen = s.skinSeen || {};

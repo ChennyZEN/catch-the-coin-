@@ -22,6 +22,7 @@ function drawScene() {
   }
 
   drawWind();
+  drawBoss(); // [v2.0.0] sotto i pipistrelli: le traiettorie restano sempre visibili
 
   if (wavePending && mode !== "zen") {
     const colW = FIELD_W / CONFIG.waveColumns;
@@ -59,7 +60,11 @@ function drawScene() {
   }
   ctx.globalAlpha = 1;
 
-  for (const it of items) drawItem(it);
+  const ghosts = bossCorrupting() && bossFxFull(); // [v2.0.0] monete "corrotte" nella fase 2
+  for (const it of items) {
+    if (ghosts) drawCoinGhost(it);
+    drawItem(it);
+  }
   if (settings.aids) drawGroundMarks(); // [v1.8.0]
 
   const flicker = invuln > 0 && Math.sin(gameTime * 40) < 0;
@@ -67,16 +72,22 @@ function drawScene() {
     const breathe = Math.sin(gameTime * 3) * 0.025;
     const sx = 1 - breathe * 0.5 - player.pop * 0.08;
     const sy = 1 + breathe + player.pop * 0.15;
-    const skinId = currentSkin().id;
-    const neonSkin = skinId === "neon" || skinId === "rainbow"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
+    const skin = currentSkin();
+    const skinId = skin.id;
+    const neonSkin = skinId === "neon" || skinId === "rainbow" || skinId === "king"; // [v1.9.2] la skin Neon ha un alone (non con effetti ridotti)
     if (skinId === "neon") neonGlow(dash.t > 0 ? NEON.cyan : NEON.pink, 10);
-    else if (neonSkin) neonGlow(RAINBOW[rainbowIndex()], 10); // [v1.9.3] alone del colore attuale
+    else if (skinId === "king") {
+      drawKingAura(); // [v2.0.0] aura nera della skin del Re, con il bordo rosso
+      neonGlow("#b0001e", 10);
+    } else if (neonSkin) neonGlow(RAINBOW[rainbowIndex()], 10); // [v1.9.3] alone del colore attuale
+    // [v2.0.0] la skin del Re è più alta (la corona sta sopra la testa): la hitbox non cambia
+    const extra = skin.extraTop ? (player.h * skin.extraTop) / 21 : 0;
     drawSpriteFx(
       skinImg(),
       player.x,
-      player.y - (player.h * (sy - 1)) / 2,
+      player.y - (player.h * (sy - 1)) / 2 - extra,
       player.w,
-      player.h,
+      player.h + extra,
       "#4cc9f0",
       sx,
       sy,
@@ -94,6 +105,7 @@ function drawScene() {
   if (shards.length) drawShards();
 
   if (nightAmt > 0.02) drawNight();
+  drawBossWarnings(); // [v2.0.0] sopra il buio: gli avvisi del boss si vedono sempre
 
   // [v1.8.3] scritte "+N": restano leggibili sopra la notte, ma diventano trasparenti
   // quando passano sopra un pipistrello, così la sua traiettoria si vede sempre
@@ -130,7 +142,7 @@ function drawScene() {
   neonGlow(NEON.gold, 8); // [v1.9.0] punteggio con un leggero bagliore
   // [v1.9.1] in Allenamento al posto dei punti c'è il nome della sessione
   if (mode === "practice") hudText(t("practice"), 10, 27, NEON.cyan);
-  else hudText(t("points") + ": " + Math.round(displayScore), 10, 27, NEON.gold);
+  else hudText(bossGlitchText(t("points") + ": " + Math.round(displayScore)), 10, 27, NEON.gold); // [v2.0.0]
   neonGlowOff();
   ctx.textAlign = "right";
   hudText(
@@ -139,7 +151,7 @@ function drawScene() {
     27,
     "#4cc9f0"
   );
-  if (mode === "practice") {
+  if (mode === "practice" && !practice.boss) {
     // [v1.9.1] ripetizioni superate e Perfect Dodge della sessione, sotto lo stage (a destra c'è la pausa)
     ctx.textAlign = "center";
     ctx.font = uiFont(13);
@@ -147,7 +159,17 @@ function drawScene() {
   }
 
   // [v1.8.3] stage sempre visibile: al centro in Classic e Daily, sotto il tempo nelle modalità a tempo
-  {
+  if (boss.on) drawBossHud(); // [v2.0.0] nome e resistenza del Re al posto dello stage
+  else if (mode === "practice" && practice.boss) {
+    // [v2.0.0] conto alla rovescia dell'Allenamento del boss: nessuno stage da mostrare
+  } else if (mode === "expedition") {
+    // [v2.0.0] settore e stage dentro il settore
+    const per = CONFIG.expStagesPerSector;
+    ctx.textAlign = "center";
+    ctx.font = uiFont(15);
+    const sub = exped.phase === "run" ? " · " + ((stage % per) + 1) + "/" + per : "";
+    hudText(t("exp_sector") + " " + Math.min(exped.sector + 1, CONFIG.expSectors) + sub, FIELD_W / 2, 26, "#ffffff");
+  } else {
     const timed = mode === "time" || mode === "zen";
     ctx.textAlign = "center";
     ctx.font = timed ? uiFont(12) : uiFont(16);
@@ -221,7 +243,8 @@ function drawScene() {
   ctx.font = uiFont(15);
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#10002b";
-  const toastY = hudIcons().length ? 104 : 64; // [v1.7.2] sotto le icone dell'HUD
+  // [v2.0.0] col boss in campo i messaggi scendono sotto il Re e la sua barra degli attacchi
+  const toastY = boss.on ? 372 : hudIcons().length ? 104 : 64; // [v1.7.2] sotto le icone dell'HUD
   // [v1.8.3] priorità: con un avviso vitale in corso i messaggi informativi aspettano il loro turno
   (dangerAlert() ? [] : toasts.slice(0, 2)).forEach((ts, i) => {
     const y = toastY + i * 22;
@@ -266,13 +289,15 @@ function drawScene() {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     // [v1.8.0] striscione più in alto e più piccolo (prima 40px a y=170): il centro resta libero
+    // [v2.0.0] col boss in campo lo striscione scende sotto il Re (che occupa la parte alta)
+    const bannerY = boss.on ? 330 : 146;
     ctx.font = uiFont(32);
     ctx.lineWidth = 6;
     ctx.strokeStyle = "#10002b";
-    ctx.strokeText(bannerText, FIELD_W / 2, 146);
+    ctx.strokeText(bannerText, FIELD_W / 2, bannerY);
     neonGlow(NEON.pink, 12); // [v1.9.0] bagliore solo sul titolo, non sugli avvisi di pericolo
     ctx.fillStyle = NEON.gold;
-    ctx.fillText(bannerText, FIELD_W / 2, 146);
+    ctx.fillText(bannerText, FIELD_W / 2, bannerY);
     neonGlowOff();
     // [v1.8.3] con "movimento ridotto" l'avviso resta fisso invece di lampeggiare
     if (wavePending && (REDUCED || Math.sin(gameTime * 14) > 0)) {
@@ -295,6 +320,8 @@ function drawScene() {
       ctx.fillText(t("pat_" + wavePlan.id), FIELD_W / 2, 199);
     }
   }
+
+  drawCorruption(); // [v2.0.0] fase 2: la corruzione copre anche l'interfaccia
 
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
@@ -369,6 +396,12 @@ function draw() {
     dashCooling = cooling;
     el.dashBtn.classList.toggle("cooling", cooling);
   }
+  // [v2.0.0] fase 2 del boss: anche il pulsante di pausa (HTML) trema e si arrossa
+  const corruptUi = inGame && bossCorrupting() && bossFxFull();
+  if (corruptUi !== corruptBody && document.body) {
+    corruptBody = corruptUi;
+    document.body.classList.toggle("boss-corrupt", corruptUi);
+  }
   if (view.ox >= 1 || view.oy >= 1) {
     // bordo sottile del campo: i limiti del gioco restano chiari
     // [v1.9.0] linea al neon: più visibile, con bagliore verso l'esterno (fuori dal campo)
@@ -380,4 +413,23 @@ function draw() {
     neonGlowOff();
     ctx.restore();
   }
+}
+
+let corruptBody = false; // [v2.0.0]
+// [v2.0.0] aura della skin del Re: fumo nero attorno al personaggio (spenta con qualità bassa)
+function drawKingAura() {
+  if (lowFx) return;
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  ctx.save();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + gameTime * 1.3;
+    const r = 9 + 3 * Math.sin(gameTime * 3 + i);
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = i % 3 === 0 ? "#3a0014" : "#000";
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * player.w * 0.52, cy + Math.sin(a) * player.h * 0.5, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

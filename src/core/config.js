@@ -142,7 +142,36 @@ const CONFIG = {
   hitStopGold: 0.04,
   hitStopFever: 0.08,
   hitStopShield: 0.06,
-  deathSlow: 0.4
+  deathSlow: 0.4,
+
+  // ---- [v2.0.0] Spedizione (roguelite) e Re dei Pipistrelli ----
+  // Modalità separata: 3 settori da 3 stage della curva Classic, una scelta fra 3 carte dopo
+  // i primi due, poi il boss a due fasi. Seme proprio, record e ricompense separati, niente Dash.
+  expStagesPerSector: 3, // stage per settore
+  expStageSize: 25, // monete per stage in Spedizione (Classic: stageSize). La curva di difficoltà resta per stage
+  expSectors: 3,
+  expClearTime: 1.6, // s tra la fine del settore e la scelta (il campo si svuota)
+  expWinBonus: 300, // punti per la vittoria
+  expPactBonus: 100, // punti in più per ogni patto attivo alla vittoria
+  bossHp: 120, // resistenza del Re: ogni moneta toglie 1, l'oro 3 (fase 2 = ultimi 30)
+  bossPhase2: 0.25, // la fase 2 parte sotto il 25% di resistenza
+  bossIntro: 3.2, // s di presentazione (nessun pericolo)
+  bossTransition: 3.0, // s di pausa leggibile tra le fasi (nessun pericolo)
+  bossDeath: 2.6, // s di caduta del boss
+  bossWindow: [4.2, 3.4], // durata della finestra sicura (fase 1, fase 2)
+  bossCoinEvery: [0.24, 0.22], // una moneta ogni... durante la finestra
+  bossGoldEvery: 7, // ogni 7 monete della finestra una è d'oro
+  bossAttacksPerWindow: [2, 2], // attacchi prima di ogni finestra sicura
+  bossGap: [0.9, 0.7], // respiro tra un attacco e il successivo
+  bossWarn: [1.3, 1.0], // avviso prima di raffica e sciame
+  bossDiveWarn: [1.25, 0.95], // avviso della picchiata (colonna rossa)
+  bossDiveSpeed: 820, // px/s in discesa
+  bossRiseSpeed: 560, // px/s in risalita
+  bossDiveHitbox: 0.62, // frazione del corpo che colpisce durante la picchiata
+  bossSwarmTime: [3.4, 3.8], // durata dello sciame
+  bossSwarmEvery: [0.42, 0.33], // un pipistrello ogni...
+  bossCoinDmg: 1,
+  bossGoldDmg: 3
 };
 if (TEST) {
   Object.assign(CONFIG, {

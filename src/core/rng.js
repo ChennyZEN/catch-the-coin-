@@ -22,6 +22,14 @@ function mulberry32(a) {
 }
 function useRng(salt) {
   // [v1.9.1] anche l'Allenamento usa un seme proprio (separato da quello della Daily)
-  const seed = mode === "daily" ? dailySeed : mode === "practice" ? practiceSeed : null;
+  // [v2.0.0] anche la Spedizione: stesso seme e stesse scelte = stessa corsa
+  const seed =
+    mode === "daily"
+      ? dailySeed
+      : mode === "practice"
+        ? practiceSeed
+        : mode === "expedition"
+          ? exped.seed
+          : null;
   rnd = seed === null ? Math.random : mulberry32((seed ^ Math.imul(salt + 1, 2654435761)) >>> 0);
 }

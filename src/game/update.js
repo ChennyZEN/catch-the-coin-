@@ -75,6 +75,7 @@ function update(dt) {
       goFlash = 0.6;
       SFX.go();
       if (mode === "practice") practiceWave(); // [v1.9.1] la prima ondata parte al VIA
+      else if (mode === "expedition") expAfterCountdown(); // [v2.0.0] il nuovo settore parte al VIA
     }
     updateEffects(dt);
     return;
@@ -109,7 +110,7 @@ function update(dt) {
   // frenesia in corso
   if (feverTimer > 0) {
     feverTimer -= dt;
-    feverMeter = Math.max(0, feverTimer / CONFIG.feverTime);
+    feverMeter = Math.max(0, feverTimer / feverDuration()); // [v2.0.0] durata con i doni
     if (feverTimer <= 0) {
       feverTimer = 0;
       feverMeter = 0;
@@ -140,7 +141,8 @@ function update(dt) {
   }
 
   // [v1.9.1] in Allenamento arrivano solo gli oggetti dell'ondata scelta
-  if (mode !== "practice") {
+  // [v2.0.0] in Spedizione niente oggetti casuali tra un settore e l'altro e contro il boss
+  if (mode !== "practice" && !expBlocksSpawn()) {
     spawnTimer += dt;
     if (spawnTimer >= currentSpawnInterval()) {
       spawnTimer = 0;
@@ -152,7 +154,7 @@ function update(dt) {
   const fall = currentFall() * slowCur;
   const pcx = player.x + player.w / 2;
   const pcy = player.y + player.h / 2;
-  const magR = CONFIG.magnetRadius * (feverActive() ? CONFIG.feverMagnetMul : 1);
+  const magR = CONFIG.magnetRadius * magnetRadiusMul() * (feverActive() ? CONFIG.feverMagnetMul : 1);
   const magP = CONFIG.magnetPull * (feverActive() ? 1.3 : 1);
   const magnetOn = magnetTimer > 0 || feverActive();
   for (const it of items) {
@@ -210,6 +212,8 @@ function update(dt) {
           flash = 0.5;
           streak = 0;
           vibrate(120); // [v1.7.2]
+        } else if (expSecondWind(cx, cy)) {
+          // [v2.0.0] "Ultimo respiro": il colpo non uccide (una volta per corsa)
         } else {
           lives--;
           SFX.hit();
@@ -229,7 +233,7 @@ function update(dt) {
       } else {
         // [v1.9.1] in Allenamento la difficoltà resta quella scelta e le statistiche non cambiano
         const practicing = mode === "practice";
-        if (!practicing) coinsCaught++;
+        if (!practicing && !boss.on) coinsCaught++; // [v2.0.0] contro il boss la difficoltà resta ferma
         streak++;
         run.coins++;
         if (!practicing) {
@@ -239,7 +243,8 @@ function update(dt) {
         run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
         codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
         if (streak === CONFIG.comboStep) codexSeen("combo");
-        const value = (it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult();
+        // [v2.0.0] expScoreMul() vale 1 fuori dalla Spedizione (patto dell'avidità: x1,5)
+        const value = Math.round((it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult() * expScoreMul());
         score += value;
         player.pop = it.kind === "gold" ? 1.3 : 1;
         if (it.kind === "gold") {
@@ -256,9 +261,11 @@ function update(dt) {
           collectPopup(cx, cy, value, false); // [v1.8.3]
         }
         addFever(it.kind === "gold" ? CONFIG.feverGold : CONFIG.feverCoin);
-        if (Math.floor(coinsCaught / CONFIG.stageSize) > stage) {
-          stage = Math.floor(coinsCaught / CONFIG.stageSize);
-          startStage();
+        if (boss.on) bossDamage(it.kind, cx, cy); // [v2.0.0] ogni moneta ferisce il Re
+        if (Math.floor(coinsCaught / stageSizeNow()) > stage) {
+          stage = Math.floor(coinsCaught / stageSizeNow()); // [v2.0.0] stage più lunghi in Spedizione
+          if (mode === "expedition") expStageReached(); // [v2.0.0] settori e boss
+          else startStage();
         }
         checkSkinUnlocks();
         checkAch();
@@ -299,5 +306,9 @@ function update(dt) {
   });
 
   if (dead) endRun("bat");
-  else if (mode === "practice") updatePractice(dt); // [v1.9.1]
+  else {
+    if (mode === "practice") updatePractice(dt); // [v1.9.1]
+    if (boss.on) bossUpdate(dt); // [v2.0.0] Re dei Pipistrelli
+    if (mode === "expedition") expUpdate(dt); // [v2.0.0] settori e scelte
+  }
 }

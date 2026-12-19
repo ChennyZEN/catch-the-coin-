@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=1.9.4" />
+    <link rel="stylesheet" href="style.css?v=2.0.0" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -40,7 +40,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v1.9.4</p>
+        <p class="version">v2.0.0</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <!-- [v1.9.2] START subito sotto il titolo; record, progressi e modalità sotto -->
@@ -64,6 +64,10 @@
             Time Attack
           </button>
           <button class="btn btn-small mode-btn" data-mode="zen" data-i18n="mode_zen">Zen</button>
+          <!-- [v2.0.0] Spedizione: roguelite con il Re dei Pipistrelli -->
+          <button class="btn btn-small mode-btn mode-exp" data-mode="expedition" data-i18n="mode_expedition">
+            Expedition
+          </button>
         </div>
         <p id="mode-desc" class="mode-desc"></p>
         <div class="menu-grid">
@@ -116,6 +120,36 @@
           <button id="btn-pr-seed" class="btn btn-small" data-i18n="pr_new_seed">NEW SEED</button>
           <button id="btn-practice-back" class="btn btn-small" data-i18n="back">BACK</button>
         </div>
+        <!-- [v2.0.0] Allenamento del boss (con mini-tutorial) -->
+        <p class="setting-label pr-boss-label" data-i18n="pr_boss">Bat King</p>
+        <div class="row-buttons">
+          <button id="btn-pr-boss1" class="btn btn-small" data-i18n="pr_boss1">PHASE 1</button>
+          <button id="btn-pr-boss2" class="btn btn-small" data-i18n="pr_boss2">PHASE 2</button>
+        </div>
+      </div>
+
+      <!-- BOSS TUTORIAL [v2.0.0] -->
+      <div id="screen-bosstut" class="screen panel hidden">
+        <h2 data-i18n="btut_title">THE BAT KING</h2>
+        <img class="btut-boss" src="Assets/boss_king.png" alt="" onerror="this.style.display = 'none'" />
+        <p id="btut-step" class="setting-label"></p>
+        <h3 id="btut-title" class="btut-h"></h3>
+        <p id="btut-text" class="btut-text"></p>
+        <div class="row-buttons">
+          <button id="btn-btut-prev" class="btn btn-small" data-i18n="prev">BACK</button>
+          <button id="btn-btut-next" class="btn btn-small" data-i18n="next">NEXT</button>
+        </div>
+        <button id="btn-btut-start" class="btn btn-primary" data-i18n="btut_start">FIGHT</button>
+        <button id="btn-btut-back" class="btn btn-small" data-i18n="back">BACK</button>
+      </div>
+
+      <!-- EXPEDITION CHOICE [v2.0.0] -->
+      <div id="screen-expchoice" class="screen panel hidden">
+        <h2 id="exp-choice-title">CHOOSE</h2>
+        <p class="mode-desc" data-i18n="exp_choose_info"></p>
+        <div id="exp-cards" class="exp-cards"></div>
+        <p id="exp-have" class="setting-label"></p>
+        <button id="btn-exp-quit" class="btn btn-small" data-i18n="exp_quit">GIVE UP</button>
       </div>
 
       <!-- CUSTOMIZE (SKINS) -->
@@ -145,6 +179,7 @@
           <p data-i18n="htp_fever"></p>
           <p data-i18n="htp_biomes"></p>
           <p data-i18n="htp_modes"></p>
+          <p data-i18n="htp_exp"></p>
           <p data-i18n="htp_skins"></p>
           <p data-i18n="htp_keys"></p>
           <p data-i18n="htp_full"></p>
@@ -211,6 +246,7 @@
           <p>Menu music: Crystal Cave (song18) - The Cynic Project / pixelsphere.org (CC0)</p>
           <p>Game music: Enchanted Tiki 86 - cynicmusic.com (CC0)</p>
           <p>Game music 2: Neon Overdrive - ChennyZEN, made with Google Lyria 4 (AI)</p>
+          <p>Boss music: The Hollow Protocol / Hollow Protocol - ChennyZEN, made with Google Lyria 4 (AI)</p>
           <p>Font: Exo 2 - The Exo 2 Project Authors (SIL OFL 1.1)</p>
         </div>
         <button id="btn-settings-back" class="btn btn-primary" data-i18n="back">BACK</button>
@@ -273,6 +309,8 @@
         <button id="btn-autofs" class="btn btn-small opt-btn hidden">AUTO FULL SCREEN: ON</button>
         <!-- [v1.9.2] Dash; [v1.9.4] ufficiale, acceso di default -->
         <button id="btn-dash-opt" class="btn btn-small opt-btn">DASH: ON</button>
+        <!-- [v2.0.0] fulmini, lampi e corruzione del Re dei Pipistrelli -->
+        <button id="btn-bossfx" class="btn btn-small opt-btn">BOSS EFFECTS: FULL</button>
         <p class="opt-note" data-i18n="opt_note"></p>
         <button id="btn-access-back" class="btn btn-primary" data-i18n="back">BACK</button>
       </div>
@@ -319,7 +357,7 @@
 
       <!-- GAME OVER -->
       <div id="screen-gameover" class="screen hidden">
-        <h2 data-i18n="gameover">Game over</h2>
+        <h2 id="over-title" data-i18n="gameover">Game over</h2>
         <p id="over-mode" class="subtitle"></p>
         <p class="stat">
           <span data-i18n="score">Score</span>: <strong id="final-score">0</strong>
@@ -334,34 +372,37 @@
       </div>
     </div>
 
-    <script src="src/core/canvas.js?v=1.9.4"></script>
-    <script src="src/core/dom.js?v=1.9.4"></script>
-    <script src="src/core/config.js?v=1.9.4"></script>
-    <script src="src/core/i18n.js?v=1.9.4"></script>
-    <script src="src/core/state.js?v=1.9.4"></script>
-    <script src="src/core/storage.js?v=1.9.4"></script>
-    <script src="src/core/rng.js?v=1.9.4"></script>
-    <script src="src/render/sprites.js?v=1.9.4"></script>
-    <script src="src/audio/audio.js?v=1.9.4"></script>
-    <script src="src/render/scenery.js?v=1.9.4"></script>
-    <script src="src/game/difficulty.js?v=1.9.4"></script>
-    <script src="src/game/actions.js?v=1.9.4"></script>
-    <script src="src/game/waves.js?v=1.9.4"></script>
-    <script src="src/modes/practice.js?v=1.9.4"></script>
-    <script src="src/ui/menu.js?v=1.9.4"></script>
-    <script src="src/render/effects.js?v=1.9.4"></script>
-    <script src="src/game/spawn.js?v=1.9.4"></script>
-    <script src="src/ui/buttons.js?v=1.9.4"></script>
-    <script src="src/ui/pwa.js?v=1.9.4"></script>
-    <script src="src/input/input.js?v=1.9.4"></script>
-    <script src="src/game/dash.js?v=1.9.4"></script>
-    <script src="src/game/update.js?v=1.9.4"></script>
-    <script src="src/render/items.js?v=1.9.4"></script>
-    <script src="src/render/hud.js?v=1.9.4"></script>
-    <script src="src/render/scene.js?v=1.9.4"></script>
-    <script src="game.js?v=1.9.4"></script>
-    <script src="progress.js?v=1.9.4"></script>
-    <script src="options.js?v=1.9.4"></script>
-    <script src="welcome.js?v=1.9.4"></script>
+    <script src="src/core/canvas.js?v=2.0.0"></script>
+    <script src="src/core/dom.js?v=2.0.0"></script>
+    <script src="src/core/config.js?v=2.0.0"></script>
+    <script src="src/core/i18n.js?v=2.0.0"></script>
+    <script src="src/core/state.js?v=2.0.0"></script>
+    <script src="src/core/storage.js?v=2.0.0"></script>
+    <script src="src/core/rng.js?v=2.0.0"></script>
+    <script src="src/render/sprites.js?v=2.0.0"></script>
+    <script src="src/audio/audio.js?v=2.0.0"></script>
+    <script src="src/render/scenery.js?v=2.0.0"></script>
+    <script src="src/game/difficulty.js?v=2.0.0"></script>
+    <script src="src/game/actions.js?v=2.0.0"></script>
+    <script src="src/game/waves.js?v=2.0.0"></script>
+    <script src="src/modes/practice.js?v=2.0.0"></script>
+    <script src="src/ui/menu.js?v=2.0.0"></script>
+    <script src="src/modes/expedition.js?v=2.0.0"></script>
+    <script src="src/render/effects.js?v=2.0.0"></script>
+    <script src="src/game/spawn.js?v=2.0.0"></script>
+    <script src="src/ui/buttons.js?v=2.0.0"></script>
+    <script src="src/ui/pwa.js?v=2.0.0"></script>
+    <script src="src/input/input.js?v=2.0.0"></script>
+    <script src="src/game/dash.js?v=2.0.0"></script>
+    <script src="src/game/boss.js?v=2.0.0"></script>
+    <script src="src/game/update.js?v=2.0.0"></script>
+    <script src="src/render/items.js?v=2.0.0"></script>
+    <script src="src/render/hud.js?v=2.0.0"></script>
+    <script src="src/render/boss.js?v=2.0.0"></script>
+    <script src="src/render/scene.js?v=2.0.0"></script>
+    <script src="game.js?v=2.0.0"></script>
+    <script src="progress.js?v=2.0.0"></script>
+    <script src="options.js?v=2.0.0"></script>
+    <script src="welcome.js?v=2.0.0"></script>
   </body>
 </html>

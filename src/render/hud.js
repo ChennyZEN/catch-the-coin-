@@ -46,7 +46,7 @@ function hudIcons() {
     list.push({
       kind: "fever",
       color: "#ffb703",
-      frac: feverTimer / CONFIG.feverTime,
+      frac: feverTimer / feverDuration(), // [v2.0.0]
       caption: feverTimer.toFixed(1),
       expiring: bonusExpiring("fever") // [v1.8.3]
     });
@@ -65,7 +65,7 @@ function hudIcons() {
     list.push({
       kind: "magnet",
       color: powerColor("magnet"),
-      frac: magnetTimer / CONFIG.magnetTime,
+      frac: magnetTimer / magnetDuration(),
       caption: magnetTimer.toFixed(1),
       expiring: bonusExpiring("magnet") // [v1.8.3]
     });
@@ -73,7 +73,7 @@ function hudIcons() {
     list.push({
       kind: "slow",
       color: powerColor("slow"),
-      frac: slowTimer / CONFIG.slowTime,
+      frac: slowTimer / slowDuration(),
       caption: slowTimer.toFixed(1),
       expiring: bonusExpiring("slow") // [v1.8.3]
     });

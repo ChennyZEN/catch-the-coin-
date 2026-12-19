@@ -92,6 +92,23 @@ const SFX = {
   shatter: () => {
     noiseBurst(0.35, 0.22, 2500);
     beep(180, 0.25, "sawtooth", 0.1);
+  },
+  // [v2.0.0] Re dei Pipistrelli
+  roar: () => {
+    noiseBurst(0.9, 0.2, 500);
+    beep(110, 0.7, "sawtooth", 0.1);
+    setTimeout(() => beep(73, 0.8, "sawtooth", 0.09), 160);
+  },
+  bossHit: () => beep(196 + Math.random() * 40, 0.07, "square", 0.06),
+  dive: () => noiseBurst(0.5, 0.2, 1400),
+  bossDie: () => {
+    noiseBurst(1.6, 0.25, 900);
+    [220, 165, 110, 55].forEach((f, i) => setTimeout(() => beep(f, 0.4, "sawtooth", 0.1), i * 180));
+  },
+  thunder: () => noiseBurst(1.4, 0.1, 260),
+  glitch: () => {
+    noiseBurst(0.08, 0.12, 6000);
+    beep(60 + Math.random() * 900, 0.05, "square", 0.04);
   }
 };
 
@@ -109,6 +126,13 @@ function makeMusic(src, loop = true) {
   if (!loop) a.addEventListener("ended", () => nextGameTrack(a)); // [v1.9.1]
   return a;
 }
+// [v2.0.0] musica del Re dei Pipistrelli: due versioni della stessa composizione, lunghe uguali.
+// Fase 1 = "The Hollow Protocol", fase 2 (sotto il 25%) = "Hollow Protocol": il passaggio avviene
+// nello stesso punto del brano, così la melodia che il giocatore conosce continua.
+const BOSS_TRACKS = [
+  makeMusic("Assets/music_boss1.mp3", true),
+  makeMusic("Assets/music_boss2.mp3", true)
+];
 // [v1.9.1] due tracce di gioco in alternanza: prima, seconda, di nuovo prima e così via
 const GAME_TRACKS = [
   makeMusic("Assets/music_game.mp3", false),
@@ -149,18 +173,22 @@ function syncMusic() {
       state === "access" ||
       state === "data" ||
       state === "social" || // [v1.9.3]
-      state === "practice" // [v1.9.1]
+      state === "practice" || // [v1.9.1]
+      state === "bosstut" // [v2.0.0]
     )
       wanted = MUSIC.menu;
-    else if (state === "countdown" || state === "playing") wanted = MUSIC.game;
+    else if (state === "countdown" || state === "playing" || state === "expchoice")
+      wanted = bossMusicWanted() || MUSIC.game; // [v2.0.0] arena del boss
   }
-  for (const m of [MUSIC.menu, ...GAME_TRACKS]) {
-    if (m === wanted) {
+  const fading = bossMusicFade(wanted); // [v2.0.0] passaggio fase 1 -> fase 2
+  for (const m of [MUSIC.menu, ...GAME_TRACKS, ...BOSS_TRACKS]) {
+    if (m === wanted || m === fading) {
       if (m.paused && !m.failed) m.play().catch(() => {});
     } else if (!m.paused) {
       m.pause();
     }
   }
+  bossMusicGlitch(wanted); // [v2.0.0] la fase 2 corrompe la propria musica
 }
 // [v1.7.0] la velocità della musica dipende dallo stage e dalla frenesia
 function applyMusicRate() {
@@ -171,6 +199,7 @@ function applyMusicRate() {
 function applyVolumes() {
   MUSIC.menu.volume = settings.music;
   for (const m of GAME_TRACKS) m.volume = settings.music; // [v1.9.1]
+  for (const m of BOSS_TRACKS) m.volume = settings.music; // [v2.0.0]
   volMusic.forEach((s) => {
     s.value = Math.round(settings.music * 100);
   });
@@ -197,3 +226,141 @@ volSfx.forEach((s) => {
   });
 });
 applyVolumes();
+
+// ---- [v2.0.0] MUSICA DEL BOSS E CORRUZIONE ----
+// Solo presentazione: nulla di questo tocca la simulazione o i semi (usa Math.random e l'orologio).
+const bossMusic = { phase: 0, from: null, fadeStart: 0, glitchAt: 0, glitchEnd: 0, kind: "", graph: null };
+const BOSS_FADE_MS = 1400;
+function bossMusicWanted() {
+  let ph = 0;
+  if (boss.on) ph = boss.phase;
+  else if (mode === "practice" && practice.boss) ph = practice.boss; // conto alla rovescia
+  if (!ph) return null;
+  const tr = BOSS_TRACKS[ph - 1];
+  return tr.failed ? null : tr;
+}
+function bossMusicStart(phase) {
+  bossMusic.phase = phase;
+  bossMusic.from = null;
+  for (const m of BOSS_TRACKS) {
+    if (m === BOSS_TRACKS[phase - 1] && !m.paused) continue; // già partita nel conto alla rovescia
+    if (!m.paused) m.pause();
+    m.currentTime = 0;
+    m.playbackRate = 1;
+    m.volume = settings.music;
+  }
+}
+// fase 2: la seconda traccia riparte dallo stesso punto della prima e la sostituisce in dissolvenza
+function bossMusicPhase2() {
+  const a = BOSS_TRACKS[0],
+    b = BOSS_TRACKS[1];
+  bossMusic.phase = 2;
+  if (b.failed) return;
+  try {
+    const dur = b.duration || a.duration || 0;
+    b.currentTime = dur ? a.currentTime % dur : a.currentTime;
+  } catch (e) {}
+  b.volume = 0;
+  bossMusic.from = a;
+  bossMusic.fadeStart = performance.now();
+  bossMusicGraph(b);
+}
+// restituisce la traccia che sta sfumando (va lasciata suonare) e regola i volumi
+function bossMusicFade(wanted) {
+  const from = bossMusic.from;
+  if (!from) return null;
+  const k = Math.min(1, (performance.now() - bossMusic.fadeStart) / BOSS_FADE_MS);
+  if (k >= 1 || wanted !== BOSS_TRACKS[1]) {
+    bossMusic.from = null;
+    from.volume = settings.music;
+    BOSS_TRACKS[1].volume = settings.music;
+    if (!from.paused) from.pause();
+    return null;
+  }
+  from.volume = settings.music * (1 - k);
+  BOSS_TRACKS[1].volume = settings.music * k;
+  return from;
+}
+// Collegamento Web Audio della fase 2 (solo da http/https: con file:// il browser
+// renderebbe muta la traccia). Segnale pulito + ramo "rotto" (distorsione e filtro che oscilla)
+// il cui volume sale con la corruzione: la melodia resta sempre riconoscibile.
+function bossMusicGraph(el) {
+  if (bossMusic.graph || !audioCtx || !location.protocol.startsWith("http")) return;
+  try {
+    const src = audioCtx.createMediaElementSource(el);
+    const dry = audioCtx.createGain();
+    const wet = audioCtx.createGain();
+    const shaper = audioCtx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.round(x * 6) / 6; // pochi livelli: suono "a bit"
+    }
+    shaper.curve = curve;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = "bandpass";
+    filt.frequency.value = 1200;
+    filt.Q.value = 0.8;
+    dry.gain.value = 1;
+    wet.gain.value = 0;
+    src.connect(dry);
+    dry.connect(audioCtx.destination);
+    src.connect(shaper);
+    shaper.connect(filt);
+    filt.connect(wet);
+    wet.connect(audioCtx.destination);
+    bossMusic.graph = { dry, wet, filt };
+  } catch (e) {
+    bossMusic.graph = null;
+  }
+}
+// piccoli "guasti" della traccia della fase 2: balbettio (salti indietro di pochi centesimi
+// di secondo), nastro che rallenta, buchi di volume. Con effetti del boss ridotti restano
+// solo i più leggeri. Mai in pausa, nei menu o con il suono spento.
+function bossMusicGlitch(wanted) {
+  const tr = BOSS_TRACKS[1];
+  const g = bossMusic.graph;
+  const now = performance.now();
+  const on = wanted === tr && !tr.paused && boss.corrupt > 0 && state === "playing";
+  if (g) {
+    const base = on ? 0.18 + 0.22 * boss.corrupt : 0;
+    const burst = on && now < bossMusic.glitchEnd ? 0.55 : 0;
+    g.wet.gain.value = Math.min(0.8, base + burst);
+    g.dry.gain.value = on && now < bossMusic.glitchEnd && bossMusic.kind === "drop" ? 0.25 : 1;
+    if (on) g.filt.frequency.value = 900 + 700 * Math.sin(now / 310);
+  }
+  if (!on) {
+    if (tr.playbackRate !== 1 && bossMusic.kind === "tape") tr.playbackRate = 1;
+    return;
+  }
+  if (now < bossMusic.glitchEnd) {
+    if (bossMusic.kind === "stutter" && now - bossMusic.lastJump > 95 && bossMusic.jumps > 0) {
+      bossMusic.lastJump = now;
+      bossMusic.jumps--;
+      try {
+        tr.currentTime = bossMusic.mark;
+      } catch (e) {}
+    } else if (bossMusic.kind === "tape") {
+      const k = (bossMusic.glitchEnd - now) / 320;
+      tr.preservesPitch = false;
+      tr.playbackRate = Math.max(0.6, 1 - 0.4 * (1 - k));
+    }
+    return;
+  }
+  if (bossMusic.kind === "tape") {
+    tr.playbackRate = 1;
+    bossMusic.kind = "";
+  }
+  if (!bossMusic.glitchAt) bossMusic.glitchAt = now + 1500;
+  if (now < bossMusic.glitchAt) return;
+  const full = settings.bossFx && !REDUCED;
+  const r = Math.random();
+  bossMusic.kind = !full ? "drop" : r < 0.4 ? "stutter" : r < 0.7 ? "tape" : "drop";
+  bossMusic.glitchEnd = now + (bossMusic.kind === "stutter" ? 330 : bossMusic.kind === "tape" ? 320 : 140);
+  bossMusic.glitchAt = now + (full ? 2200 + Math.random() * 2600 : 5000 + Math.random() * 3000);
+  bossMusic.mark = tr.currentTime;
+  bossMusic.lastJump = now;
+  bossMusic.jumps = 3;
+  boss.glitchVis = 0.18; // anche lo schermo "salta" insieme alla musica
+  SFX.glitch();
+}

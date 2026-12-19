@@ -111,5 +111,49 @@ const practice = {
   wave: 0, // ripetizioni iniziate
   live: false, // un'ondata è in corso
   next: 0, // secondi alla prossima ripetizione
-  last: null // riepilogo dell'ultima sessione
+  last: null, // riepilogo dell'ultima sessione
+  boss: 0, // [v2.0.0] 0 = ondata; 1 o 2 = Re dei Pipistrelli dalla fase 1 o 2
+  bossWon: false, // [v2.0.0] il Re è stato sconfitto in questa sessione
+  tutStep: 0 // [v2.0.0] scheda del mini-tutorial del boss
+};
+// [v2.0.0] Spedizione: stato della corsa (azzerato a ogni partita; niente viene salvato a metà)
+const exped = {
+  seed: 0, // seme della corsa (separato da Daily e Allenamento)
+  sector: 0, // settore attuale (0, 1, 2); 3 = arena del boss
+  phase: "run", // run | clear (settore superato) | boss
+  clearT: 0, // s alla scelta dopo un settore superato
+  picks: [], // carte scelte, nell'ordine (id)
+  offer: [], // le 3 carte proposte adesso
+  choices: 0, // scelte fatte
+  secondUsed: false, // "Ultimo respiro" già consumato
+  won: false,
+  sectorTheme: [0, 1, 3] // ambiente di ogni settore (estratto dal seme all'avvio)
+};
+// [v2.0.0] Re dei Pipistrelli (anche nell'Allenamento del boss)
+const boss = {
+  on: false,
+  hp: 0,
+  max: 0,
+  phase: 1, // 1 | 2
+  step: "intro", // intro | gap | warn | volley | swarm | dive | window | transition | dying
+  t: 0, // s rimasti nel passo attuale
+  attack: "", // attacco in corso: volley | swarm | dive
+  attacksLeft: 0, // attacchi prima della prossima finestra
+  n: 0, // attacchi fatti (sale del seme)
+  x: 240, // centro del boss
+  y: 130,
+  hoverT: 0,
+  diveX: 240, // centro della colonna della picchiata
+  diveY: 0, // quanto è sceso (0 = in alto)
+  diving: 0, // 0 = no, 1 = scende, -1 = risale
+  dives: 0, // picchiate rimaste nella serie (fase 2: doppia)
+  swarmT: 0,
+  coinT: 0,
+  coinN: 0,
+  hurt: 0, // lampo del colpo subito (solo grafica)
+  lastDive: false,
+  corrupt: 0, // 0-1: quanto la fase 2 corrompe schermo e musica (solo presentazione)
+  hits: 0, // colpi ricevuti nella partita (per il riepilogo)
+  time: 0, // s di scontro
+  hint: "" // suggerimento del mini-tutorial in corso
 };

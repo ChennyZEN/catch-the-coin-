@@ -5,6 +5,8 @@ GRAPHICS
 Kenney.nl - Platformer Art Pixel pack (CC0 / Public Domain)
 "Neon" skin: recolour of the Kenney player sprite by ChennyZEN
 "Rainbow" skin: recolours of the Kenney player sprite in the game's palette
+"King" skin: recolour of the Kenney player sprite with crown and cape, by ChennyZEN
+Boss "The Bat King": pixel art drawn for the game in the style of the Kenney bat
 
 
 MUSIC - MAIN MENU
@@ -16,6 +18,10 @@ MUSIC - IN-GAME
 cynicmusic.com (CC0 / Public Domain)
 
 "Neon Overdrive"
+ChennyZEN - created with Google Lyria 4 (AI-generated music)
+
+MUSIC - BOSS (EXPEDITION)
+"The Hollow Protocol" (phase 1) and "Hollow Protocol" (phase 2)
 ChennyZEN - created with Google Lyria 4 (AI-generated music)
 
 FONT

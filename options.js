@@ -36,6 +36,7 @@ function refreshAccess() {
   $("btn-autofs").textContent = t("opt_autofs") + ": " + onOff(settings.autoFullscreen);
   $("btn-autofs").classList.toggle("hidden", !(IS_TOUCH && FS_OK));
   $("btn-dash-opt").textContent = t("opt_dash") + ": " + onOff(settings.dash); // [v1.9.2]
+  $("btn-bossfx").textContent = t("opt_bossfx") + ": " + t(settings.bossFx ? "bossfx_full" : "bossfx_low"); // [v2.0.0]
   const pct = Math.round(settings.sensitivity * 100);
   $("sens-range").value = pct;
   $("sens-label").textContent = t("opt_sens") + ": " + pct + "%";
@@ -477,6 +478,7 @@ onClick("btn-vibrate", () => {
 onClick("btn-aids", () => changeSetting("aids", !settings.aids)); // [v1.8.0]
 onClick("btn-autofs", () => changeSetting("autoFullscreen", !settings.autoFullscreen));
 onClick("btn-dash-opt", () => changeSetting("dash", !settings.dash)); // [v1.9.2]
+onClick("btn-bossfx", () => changeSetting("bossFx", !settings.bossFx)); // [v2.0.0]
 $("sens-range").addEventListener("input", (e) => {
   const v = Math.min(150, Math.max(50, Number(e.target.value) || 100));
   changeSetting("sensitivity", Math.round(v / 10) / 10);

@@ -75,6 +75,7 @@ function themeGradient(idx) {
 }
 
 function drawTheme(idx, alpha) {
+  if (idx === 5) return drawCastle(alpha); // [v2.0.0] arena del Re dei Pipistrelli
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = themeGradient(idx);

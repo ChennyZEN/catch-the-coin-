@@ -184,12 +184,13 @@ function spawnWave() {
     it.y = -CONFIG.itemSize - b.row * rowGap;
     items.push(it);
   }
-  calmTimer = CONFIG.calmTime + plan.rows.length * rowTime;
+  calmTimer = CONFIG.calmTime + expCalmAdd() + plan.rows.length * rowTime; // [v2.0.0] dono "Respiro"
 }
 function startStage() {
   useRng(100000 + stage);
   prevTheme = theme;
   theme = stage % BIOMES; // [v1.9.2] 5 ambienti: Grotta, Notte, Tempesta, Fuoco, Ghiaccio, poi da capo
+  if (mode === "expedition") theme = expTheme(); // [v2.0.0] un ambiente per settore
   themeFade = 0;
   codexSeen("biome_" + theme); // [v1.7.2]
   if (mode === "zen") {
@@ -202,6 +203,9 @@ function startStage() {
   waveTimer = fairPlayMode() && stage < 5 ? CONFIG.waveWarningEarly : CONFIG.waveWarning;
   wavePending = true;
   bannerText = t("stage") + " " + (stage + 1);
+  // [v2.0.0] in Spedizione il primo stage di un settore annuncia il settore
+  if (mode === "expedition" && stage % CONFIG.expStagesPerSector === 0)
+    bannerText = t("exp_sector") + " " + (exped.sector + 1);
   bannerTimer = waveTimer + 0.4;
   windTimer = Math.max(windTimer, 4);
   SFX.warning();

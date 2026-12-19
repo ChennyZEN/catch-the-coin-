@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "1.9.4";
+const VERSION = "2.0.0";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -21,15 +21,18 @@ const ASSETS = [
   "src/game/waves.js",
   "src/modes/practice.js",
   "src/ui/menu.js",
+  "src/modes/expedition.js", // [v2.0.0] Spedizione
   "src/render/effects.js",
   "src/game/spawn.js",
   "src/ui/buttons.js",
   "src/ui/pwa.js",
   "src/input/input.js",
   "src/game/dash.js",
+  "src/game/boss.js", // [v2.0.0] Re dei Pipistrelli
   "src/game/update.js",
   "src/render/items.js",
   "src/render/hud.js",
+  "src/render/boss.js", // [v2.0.0] arena, boss e corruzione
   "src/render/scene.js",
   "game.js",
   "progress.js",
@@ -41,11 +44,15 @@ const ASSETS = [
   "Assets/player_pink.png",
   "Assets/player_neon.png", // [v1.9.2]
   "Assets/player_rainbow.png", // [v1.9.3]
+  "Assets/player_king.png", // [v2.0.0] skin del Re
+  "Assets/boss_king.png", // [v2.0.0] Re dei Pipistrelli
   "Assets/coin.png",
   "Assets/bat.png",
   "Assets/music_menu.mp3",
   "Assets/music_game.mp3",
   "Assets/music_game2.mp3", // [v1.9.1] seconda traccia di gioco
+  "Assets/music_boss1.mp3", // [v2.0.0] Re dei Pipistrelli, fase 1
+  "Assets/music_boss2.mp3", // [v2.0.0] fase 2 (sotto il 25%)
   "Assets/icon-192.png",
   "Assets/icon-512.png",
   "Assets/icon-maskable-512.png",

@@ -80,12 +80,14 @@ function resetGame() {
   hudWarned = {}; // [v1.8.3]
   perfectRun = 0; // [v1.9.1]
   resetDash(); // [v1.9.2]
+  resetBoss(); // [v2.0.0] il boss e la corruzione non sopravvivono alla partita
 }
 function startGame() {
   mode = selectedMode;
   dailyKey = todayKey();
   dailySeed = hashString("ctc-" + dailyKey);
   resetGame();
+  if (mode === "expedition") startExpedition(); // [v2.0.0] nuova corsa con un seme nuovo
   restartGameMusic(); // [v1.9.1] ogni partita riparte dalla prima traccia
   applyMusicRate();
   countdown = CONFIG.countdown;
@@ -154,6 +156,14 @@ function endRun(reason) {
     bannerText = t("times_up");
     bannerTimer = 1.1;
     SFX.warning();
+  } else if (reason === "win") {
+    // [v2.0.0] Re dei Pipistrelli sconfitto: il personaggio resta in piedi
+    dyingTimer = 1.2;
+    playerHidden = false;
+    wavePending = false;
+    bannerText = t("exp_victory");
+    bannerTimer = 1.4;
+    SFX.record();
   } else {
     dyingTimer = CONFIG.dyingTime;
     playerHidden = true;
@@ -180,6 +190,7 @@ function finishGame() {
     if (mode === "daily") stats.daily[dailyKey] = score;
     else stats.best[mode] = score;
   }
+  if (mode === "expedition") expFinish(); // [v2.0.0] statistiche separate, titoli, skin del Re
   const prog = progressHook("finish") || {}; // [v1.7.1] XP, missioni, storico
   checkAch();
   saveStats();
@@ -261,8 +272,8 @@ function toggleFullscreen() {
 }
 function activatePowerup(kind) {
   if (kind === "shield") shield = true;
-  if (kind === "magnet") magnetTimer = CONFIG.magnetTime;
-  if (kind === "slow") slowTimer = CONFIG.slowTime;
+  if (kind === "magnet") magnetTimer = magnetDuration(); // [v2.0.0] con i doni della Spedizione
+  if (kind === "slow") slowTimer = slowDuration();
   hudWarned[kind] = false; // [v1.8.3] nuova durata: l'avviso di scadenza può suonare di nuovo
   SFX.power();
   codexSeen(kind); // [v1.7.2]

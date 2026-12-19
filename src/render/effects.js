@@ -124,7 +124,9 @@ function updateEffects(dt) {
   bannerTimer = Math.max(0, bannerTimer - dt);
   themeFade = Math.min(1, themeFade + dt / 1.5);
   punch = Math.max(0, punch - dt * 3);
-  nightAmt += ((theme === 1 && biomeActive() ? 1 : 0) - nightAmt) * (1 - Math.exp(-2.5 * dt));
+  // [v2.0.0] patto dell'ombra: buio anche fuori dalla Notte (più leggero contro il boss)
+  const nightWant = (theme === 1 && biomeActive()) || (expDark() && !boss.on) ? 1 : expDark() ? 0.6 : 0;
+  nightAmt += (nightWant - nightAmt) * (1 - Math.exp(-2.5 * dt));
   player.pop = Math.max(0, player.pop - dt * 5);
   displayScore += (score - displayScore) * (1 - Math.exp(-CONFIG.scoreEase * dt));
   if (Math.abs(score - displayScore) < 0.5) displayScore = score;

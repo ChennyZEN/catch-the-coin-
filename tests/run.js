@@ -562,7 +562,7 @@ const V171_SAVE = {
   check("Suggerimenti: uno alla volta, almeno 4 s di distanza", n1 === 1 && n2 === 2, `dopo 0,2 s=${n1} dopo 4,3 s=${n2}`);
 }
 
-/* Obiettivi: 27 in totale, tutti con nome e descrizione EN/IT */
+/* Obiettivi: 28 in totale ([v2.0.0] + Regicida), tutti con nome e descrizione EN/IT */
 {
   const h = loadGame();
   const r = vm.runInContext(
@@ -570,7 +570,7 @@ const V171_SAVE = {
     h.ctx
   );
   const n = vm.runInContext("ACH.length", h.ctx);
-  check("Obiettivi: 27, tutti tradotti", n === 27 && r.length === 0, `totale=${n} senza testo=[${r}]`);
+  check("Obiettivi: 28, tutti tradotti", n === 28 && r.length === 0, `totale=${n} senza testo=[${r}]`);
 }
 
 /* Testi: ogni chiave nuova esiste in inglese e in italiano */
@@ -1529,7 +1529,7 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
   const drawn = vm.runInContext(`(() => { let ok = true; for (let i = 0; i < 5; i++) { try { drawTheme(i, 1); } catch (e) { ok = false; } } return ok; })()`, h.ctx);
   const w = vm.runInContext(`[CODEX.length, CODEX.some((e) => e.id === "biome_3"), CODEX.some((e) => e.id === "biome_4"),
     ["en", "it"].every((l) => { lang = l; return !t("cx_biome_3").startsWith("cx_") && !t("cx_biome_4").startsWith("cx_"); })]`, h.ctx);
-  check("Ambienti: Fuoco e Ghiaccio disegnati senza errori, schede Codex e testi EN/IT", drawn && w[0] === 23 && w[1] && w[2] && w[3], JSON.stringify({ drawn, w }));
+  check("Ambienti: Fuoco e Ghiaccio disegnati senza errori, schede Codex e testi EN/IT", drawn && w[0] === 27 && w[1] && w[2] && w[3], JSON.stringify({ drawn, w })); // [v2.0.0] 27 schede
 }
 {
   // Skin Neon a 2000 monete: file, cache PWA, avviso allo sblocco
@@ -1683,7 +1683,7 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
       keys: g1.map((g) => g.key).join(","), codexNeed: g1[3].need, skinDone: g2[0].done, titleDone: g2[1].done };
   })()`, h.ctx);
   check("Prossimi traguardi: skin Rainbow 2500/3000, titolo successivo, obiettivi e Codex; completati quando finiti",
-    r.skin1 === "Rainbow 2500/3000" && r.title1 === "Collector 1/5" && r.keys === "skin,title,ach,codex" && r.codexNeed === 23 && r.skinDone && r.titleDone,
+    r.skin1 === "Rainbow 2500/3000" && r.title1 === "Collector 1/5" && r.keys === "skin,title,ach,codex" && r.codexNeed === 27 && r.skinDone && r.titleDone, // [v2.0.0] 27 schede
     JSON.stringify(r));
 }
 {
@@ -1801,6 +1801,7 @@ const keyUp = (h, k) => h.ctx.emit("keyup", { key: k, target: { tagName: "BODY" 
     JSON.stringify({ ...counts, cicli: h2.raf }));
 }
 
+require("./expedition.js")(check); // [v2.0.0]
 require("./sw.js")(check).catch((err) => {
   check("Service worker", false, err.stack);
 }).then(() => {

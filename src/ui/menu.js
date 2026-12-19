@@ -50,7 +50,8 @@ const ACH = [
   { id: "shield_save", test: () => run.shieldSaves >= 1 },
   { id: "daily_done", test: () => run.ended && mode === "daily" },
   { id: "time_40", test: () => run.ended && mode === "time" && score >= 40 },
-  { id: "all_skins", test: () => SKINS.every((s) => stats.coins >= s.need) },
+  // [v2.0.0] compresa la skin del Re (si ottiene battendo il boss)
+  { id: "all_skins", test: () => SKINS.every((s) => (s.boss ? bossWins() > 0 : stats.coins >= s.need)) },
   // [v1.7.0]
   { id: "graze_25", test: () => stats.grazes >= 25 },
   { id: "graze_run", test: () => run.grazes >= 10 },
@@ -109,6 +110,11 @@ function renderStats() {
   addRow(box, t("st_best_daily"), stats.daily[todayKey()] || 0);
   addRow(box, t("st_best_time"), stats.best.time);
   addRow(box, t("st_best_zen"), stats.best.zen);
+  // [v2.0.0] Spedizione: statistiche separate
+  const ex = stats.exped || defaultExped();
+  addRow(box, t("st_best_exp"), stats.best.expedition || 0);
+  addRow(box, t("st_exp_runs"), ex.runs);
+  addRow(box, t("st_exp_wins"), ex.wins + (ex.bestWin ? " · " + fmtTime(ex.bestWin) : ""));
   const done = ACH.filter((a) => stats.ach[a.id]).length;
   addRow(box, t("st_ach") + " " + done + "/" + ACH.length, undefined, "section");
   for (const a of ACH) {
@@ -122,12 +128,18 @@ function renderStats() {
   }
 }
 function fillGameOver() {
-  el.overMode.textContent = t("mode_" + mode) + (mode === "daily" ? " · " + dailyKey : "");
+  // [v2.0.0] una Spedizione vinta non è un "game over"
+  const overTitle = $("over-title");
+  if (overTitle) overTitle.textContent = mode === "expedition" && exped.won ? t("exp_victory") : t("gameover");
+  el.overMode.textContent =
+    t("mode_" + mode) +
+    (mode === "daily" ? " · " + dailyKey : ""); // [v2.0.0] la vittoria è già nel titolo
   el.finalScore.textContent = score;
   el.finalRecord.textContent =
     mode === "daily" ? stats.daily[dailyKey] || 0 : stats.best[mode] || 0;
   el.newRecord.classList.toggle("hidden", !newRecord);
   const lines = [];
+  if (mode === "expedition") expSummaryLines(lines); // [v2.0.0] esito, carte scelte, titoli
   if (runUnlocked.length)
     lines.push(t("ach_unlocked") + ": " + runUnlocked.map((id) => t("ach_" + id)).join(", "));
   if (runSkins.length)
