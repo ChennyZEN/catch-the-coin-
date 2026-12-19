@@ -42,6 +42,15 @@ onClick("btn-biomefx", () => {
 });
 onClick("btn-resume", togglePause);
 onClick("btn-pause-menu", () => (mode === "practice" ? finishPractice(true) : goToMenu())); // [v1.9.1]
+// [v2.0.0] Spedizione: abbandono dalla scelta (i bonus della corsa vanno persi, nessun record)
+onClick("btn-exp-quit", goToMenu);
+// [v2.0.0] Allenamento del boss e mini-tutorial
+onClick("btn-pr-boss1", () => openBossTutorial(1));
+onClick("btn-pr-boss2", () => openBossTutorial(2));
+onClick("btn-btut-prev", () => bossTutorialStep(-1));
+onClick("btn-btut-next", () => bossTutorialStep(1));
+onClick("btn-btut-start", () => startBossPractice(practice.boss));
+onClick("btn-btut-back", () => goTo("practice"));
 onClick("btn-retry", startGame);
 onClick("btn-over-menu", goToMenu);
 onClick("btn-pause", togglePause);

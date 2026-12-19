@@ -19,6 +19,7 @@ const PROGRESS_CONFIG = {
   zenMult: 0.5, // in Zen monete e oro valgono metà
   missionXp: { easy: 30, medium: 50, hard: 80 },
   historySize: 20,
+  xpExpWin: 100, // [v2.0.0] XP in più per una Spedizione vinta (una volta per vittoria)
   // [v1.9.3] Progressione: titoli e prossimi traguardi. false = spenti (si torna alla v1.9.2
   // senza toccare i dati: i titoli non si salvano, si ricavano dal livello)
   rewards: true
@@ -173,7 +174,8 @@ function runXp() {
   let base = run.coins * c.xpCoin + run.gold * c.xpGoldBonus;
   if (mode === "zen") base *= c.zenMult;
   const stages = mode === "zen" ? 0 : stage * c.xpStage;
-  return Math.floor(base + stages + Math.floor(run.grazes / c.grazesPerXp));
+  const win = mode === "expedition" && exped.won ? c.xpExpWin : 0; // [v2.0.0] vittoria sul Re
+  return Math.floor(base + stages + win + Math.floor(run.grazes / c.grazesPerXp));
 }
 
 // ---- FINE PARTITA ----
@@ -320,6 +322,16 @@ function progressRender() {
       gf.style.width = pct + "%";
       gb.appendChild(gf);
       box.appendChild(gb);
+    }
+  }
+
+  // [v2.0.0] titoli della Spedizione (ricavati dalle statistiche, come i titoli del livello)
+  if (typeof EXP_TITLES !== "undefined") {
+    const have = expTitleIds();
+    addRow(box, t("exp_titles"), undefined, "section");
+    for (const ti of EXP_TITLES) {
+      const got = have.includes(ti.id);
+      addRow(box, (got ? "✓ " : "· ") + t("etitle_" + ti.id) + " - " + t("etitled_" + ti.id), undefined, got ? "" : "locked");
     }
   }
 

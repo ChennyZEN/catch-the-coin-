@@ -370,4 +370,4 @@ function playOne(opts) {
   };
 }
 
-module.exports = { playOne, loadGame, SKILLS, BOT_VERSION, mulberry32 };
+module.exports = { playOne, loadGame, SKILLS, BOT_VERSION, mulberry32, makeBot, escapable }; // [v2.0.0] + makeBot, escapable (bot della Spedizione)

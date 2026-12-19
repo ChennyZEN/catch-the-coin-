@@ -14,11 +14,18 @@ function biomeActive() {
 }
 
 function progress() {
+  // [v2.0.0] in Spedizione gli stage sono più lunghi: la curva resta quella di Classic stage per stage
+  if (mode === "expedition") return coinsCaught * (CONFIG.stageSize / CONFIG.expStageSize);
   return coinsCaught * (mode === "zen" ? CONFIG.zenRamp : 1);
+}
+// [v2.0.0] monete per stage: in Spedizione di più, per una corsa di 5-7 minuti
+function stageSizeNow() {
+  return mode === "expedition" ? CONFIG.expStageSize : CONFIG.stageSize;
 }
 // [v1.8.2] stage parte da zero. Le soglie della curva sono i numeri visibili.
 function fairPlayMode() {
-  return mode === "classic" || mode === "daily" || mode === "practice"; // [v1.9.1] l'Allenamento segue la curva Classic
+  // [v1.9.1] l'Allenamento segue la curva Classic; [v2.0.0] anche la Spedizione
+  return mode === "classic" || mode === "daily" || mode === "practice" || mode === "expedition";
 }
 function stageRamp(first, last) {
   return Math.max(0, Math.min(1, (stage + 1 - first) / (last - first)));
@@ -30,7 +37,11 @@ function batHitboxNow() {
   return CONFIG.batHitboxEarly + (CONFIG.batHitbox - CONFIG.batHitboxEarly) * t;
 }
 function currentPlayerSpeed() {
-  return Math.min(CONFIG.playerSpeed + progress() * CONFIG.playerSpeedGain, CONFIG.playerSpeedMax);
+  // [v2.0.0] expSpeedMul() = 1 fuori dalla Spedizione
+  return Math.min(
+    (CONFIG.playerSpeed + progress() * CONFIG.playerSpeedGain) * expSpeedMul(),
+    CONFIG.playerSpeedMax
+  );
 }
 // [v1.7.0] la caduta accelera meno dopo le prime 60 monete
 function currentFall() {
@@ -46,7 +57,7 @@ function currentSpawnInterval() {
   let i = Math.max(CONFIG.spawnMin, CONFIG.spawnInterval - progress() * CONFIG.spawnRamp);
   if (feverActive()) i *= CONFIG.feverSpawnMul;
   if (fairPlayMode()) i += CONFIG.openingDelay * Math.max(0, 1 - progress() / 40);
-  return i;
+  return i * expSpawnMul(); // [v2.0.0] 1 fuori dalla Spedizione
 }
 // [v1.7.0] partenza morbida: pochi pipistrelli all'inizio, poi la pressione sale
 function effBadChance() {
@@ -60,9 +71,9 @@ function effBadChance() {
   return b;
 }
 function effGoldChance() {
-  let g = mode === "zen" ? CONFIG.zenGoldChance : CONFIG.goldChance;
+  let g = (mode === "zen" ? CONFIG.zenGoldChance : CONFIG.goldChance) * expGoldMul(); // [v2.0.0]
   if (feverActive()) g = Math.min(0.5, g * CONFIG.feverGoldMul);
-  return g;
+  return expGoldCap(g);
 }
 function comboMultiplier() {
   return Math.min(CONFIG.comboMax, 1 + Math.floor(streak / CONFIG.comboStep));
@@ -73,11 +84,11 @@ function scoreMult() {
 
 function addFever(amount) {
   if (feverActive() || mode === "practice") return; // [v1.9.1] niente Frenesia in Allenamento
-  feverMeter = Math.min(1, feverMeter + amount);
+  feverMeter = Math.min(1, feverMeter + amount * expFeverChargeMul()); // [v2.0.0] 1 fuori dalla Spedizione
   if (feverMeter >= 1) startFever();
 }
 function startFever() {
-  feverTimer = CONFIG.feverTime;
+  feverTimer = feverDuration(); // [v2.0.0] CONFIG.feverTime fuori dalla Spedizione
   feverMeter = 1;
   hudWarned.fever = false; // [v1.8.3]
   feverFlash = 0.7; // [v1.8.0] era 1 s: la scritta copre il campo per meno tempo
@@ -97,9 +108,12 @@ function startFever() {
 function registerGraze(perfect) {
   grazeChain = grazeTimer > 0 ? grazeChain + 1 : 1;
   grazeTimer = CONFIG.grazeChainTime;
-  const pts =
-    (CONFIG.grazePoints + Math.min(grazeChain - 1, CONFIG.grazeChainMax)) *
-    (feverActive() ? CONFIG.feverMult : 1);
+  // [v2.0.0] dono "Sfioratore" e patto dell'avidità (neutri fuori dalla Spedizione)
+  const pts = Math.round(
+    (CONFIG.grazePoints + Math.min(grazeChain - 1, CONFIG.grazeChainMax) + expGrazeAdd()) *
+      (feverActive() ? CONFIG.feverMult : 1) *
+      expScoreMul()
+  );
   score += pts;
   run.grazes++;
   if (mode !== "practice") {
@@ -107,7 +121,7 @@ function registerGraze(perfect) {
     stats.grazes++;
     stats.bestRunGrazes = Math.max(stats.bestRunGrazes, run.grazes);
   }
-  addFever(CONFIG.grazeFever);
+  addFever(CONFIG.grazeFever * expGrazeFeverMul());
   if (mode === "time") timeLeft = Math.min(CONFIG.timeCap, timeLeft + CONFIG.grazeTimeBonus);
   const cx = player.x + player.w / 2;
   if (perfect) {
@@ -129,7 +143,8 @@ function windStrength() {
   return CONFIG.windBase + Math.min(stage, 8) * CONFIG.windPerStage;
 }
 function updateWind(dt) {
-  const active = biomeActive() && theme === 2 && themeFade > 0.5;
+  // [v2.0.0] patto della tempesta: vento in ogni settore della Spedizione (mai contro il boss)
+  const active = (biomeActive() && theme === 2 && themeFade > 0.5) || expWindAlways();
   if (!active) {
     windState = "idle";
     windTarget = 0;

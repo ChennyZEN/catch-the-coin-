@@ -66,8 +66,9 @@ function makeItem(x, kind) {
     it.baseX = Math.min(FIELD_W - size - it.amp, Math.max(it.amp, x));
     it.x = it.baseX;
   }
+  if (bad) it.speedMul *= expBatSpeedMul(); // [v2.0.0] patto dell'avidità (1 fuori dalla Spedizione)
   if (kind === "fast") {
-    it.speedMul = CONFIG.fastMul;
+    it.speedMul = CONFIG.fastMul * expBatSpeedMul();
     // [v1.8.0] quando la caduta è rapida l'avviso dura di più: avviso + discesa >= fastWarnTotal
     const travel = (FIELD_H - 20) / (currentFall() * CONFIG.fastMul);
     it.delay = Math.max(CONFIG.fastWarning, CONFIG.fastWarnTotal - travel);
@@ -100,9 +101,10 @@ function spawnItem() {
   if (
     coinsCaught >= CONFIG.powerupFrom &&
     !items.some((o) => o.power) &&
-    rPower < CONFIG.powerupChance
+    rPower < expPowerChance(CONFIG.powerupChance) // [v2.0.0] dono "Fortuna"
   ) {
-    const kinds = mode === "zen" ? ["magnet", "slow"] : ["shield", "magnet", "slow"];
+    let kinds = mode === "zen" ? ["magnet", "slow"] : ["shield", "magnet", "slow"];
+    if (expNoShield()) kinds = ["magnet", "slow"]; // [v2.0.0] patto del sangue: niente scudi
     items.push(makeItem(freeX(CONFIG.itemSize), kinds[Math.floor(rKind * kinds.length)]));
     return;
   }

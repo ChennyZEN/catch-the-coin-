@@ -36,8 +36,16 @@ window.addEventListener("keydown", (e) => {
     startGame();
   } else if ((e.key === " " || e.key === "Enter") && state === "practice") {
     SFX.click(); // [v1.9.1] Invio o Spazio: riparte la stessa sessione
-    startPractice();
+    if (practice.last && practice.last.boss) startBossPractice(practice.last.boss); // [v2.0.0]
+    else startPractice();
+  } else if ((e.key === " " || e.key === "Enter") && state === "bosstut") {
+    SFX.click(); // [v2.0.0] Invio: parte lo scontro di prova
+    startBossPractice(practice.boss);
   }
+  // [v2.0.0] scelta della Spedizione: tasti 1, 2, 3
+  if (state === "expchoice" && e.key >= "1" && e.key <= "3") chooseExpCard(Number(e.key) - 1);
+  if (state === "bosstut" && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
+    bossTutorialStep(e.key === "ArrowLeft" ? -1 : 1);
   if (
     (e.key === "p" || e.key === "P" || e.key === "Escape") &&
     (state === "playing" || state === "countdown" || state === "paused")
@@ -57,9 +65,10 @@ window.addEventListener("keydown", (e) => {
   else if (e.key === "Escape" && (state === "access" || state === "data" || state === "social"))
     goTo("settings"); // [v1.9.3] anche Social
   else if (e.key === "Escape" && state === "practice") leavePractice(); // [v1.9.1]
+  else if (e.key === "Escape" && state === "bosstut") goTo("practice"); // [v2.0.0]
   else if (e.key === "Escape" && (state === "welcome" || state === "codex"))
     extHook("welcome", "escape");
-  if (state === "menu" && e.key >= "1" && e.key <= "4") selectMode(MODES[Number(e.key) - 1]);
+  if (state === "menu" && e.key >= "1" && e.key <= "5") selectMode(MODES[Number(e.key) - 1]); // [v2.0.0] 5 = Spedizione
   if (e.key === "m" || e.key === "M") toggleSound();
   if (e.key === "f" || e.key === "F") toggleFullscreen();
 });

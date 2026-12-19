@@ -16,12 +16,20 @@ A small browser arcade game: move your character, collect coins and dodge the ba
 Open the project folder in VS Code and launch `index.html` with the Live Server extension.
 
 ## Balance bot
-`npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. A report is made before every release and compared with the previous version.
+`npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. `node tools/balance/expedition.js` does the same for the Expedition and the boss fight (wins, run and boss length, card choices, same result at 30/60/144 Hz). A report is made before every release and compared with the previous version.
 
-## Code structure (v1.9.4)
-The game is split into small plain JavaScript files in `src/` (core, render, audio, game, modes, ui, input), loaded by `index.html` in a fixed order; `game.js` keeps only the game loop and the start-up. `node tools/trace.js --compare <folder>` plays fixed-seed runs on two copies of the game and tells whether they behave exactly the same (state, drawing and saves, frame by frame).
+## Code structure (v1.9.4, v2.0.0)
+The game is split into small plain JavaScript files in `src/` (core, render, audio, game, modes, ui, input), loaded by `index.html` in a fixed order; `game.js` keeps only the game loop and the start-up. Since v2.0.0 the Expedition lives in `src/modes/expedition.js` and the boss in `src/game/boss.js` (rules) and `src/render/boss.js` (drawing). `node tools/trace.js --compare <folder>` plays fixed-seed runs on two copies of the game and tells whether they behave exactly the same (state, drawing and saves, frame by frame).
 
 ## Version history 
+
+### v2.0.0
+- New mode **Expedition** (roguelite): 3 sectors of 3 stages each (25 coins per stage), then the boss. After the first two sectors you pick 1 card out of 3: boons, a rare card, or risk/reward pacts that make you stronger with a curse. A winning run lasts about 5-7 minutes; the Dash is not available here
+- The first boss, **the Bat King**: a huge black bat with a crown, fought in a gothic castle under constant lightning. Coins are your weapon (golden coins hit 3). Two phases with their own horror soundtrack; below 25% HP the King corrupts the screen, the coins and the music itself
+- Boss fight in Practice (phase 1 or phase 2) with a 5-step mini-tutorial
+- Rewards: the "King" skin, 3 Expedition titles, a new achievement and 4 Codex entries
+- Accessibility: warnings always have a shape and an icon, and the new "Boss effects" option (or reduced motion / low quality) tones down lightning, flashes and corruption
+- [Patch notes](release-notes/v2.0.0.md)
 
 ### v1.9.4
 - Dash is now an official mechanic, on by default (you can still turn it off in Settings): a quick 110 px sprint, ready again 5 seconds after use, in Classic, Daily and Practice. Keys W, Up arrow or X
@@ -165,6 +173,7 @@ Suggestions and bug reports are welcome on the Itch.io page or through GitHub is
 - Menu music: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
 - Gameplay music: "Enchanted Tiki 86" - cynicmusic.com (CC0)
 - Gameplay music 2: "Neon Overdrive" - ChennyZEN, made with Google Lyria 4 (AI-generated)
+- Boss music: "The Hollow Protocol" / "Hollow Protocol" - ChennyZEN, made with Google Lyria 4 (AI-generated)
 - Font: "Exo 2" - The Exo 2 Project Authors (SIL Open Font License 1.1)
 
 ## License

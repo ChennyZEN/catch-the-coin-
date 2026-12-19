@@ -84,6 +84,8 @@ function syncScreens() {
     data: el.data,
     social: el.social, // [v1.9.3]
     practice: el.practice, // [v1.9.1]
+    expchoice: el.expChoice, // [v2.0.0]
+    bosstut: el.bossTut, // [v2.0.0]
     paused: el.pause,
     gameover: el.gameover
   };
@@ -105,5 +107,7 @@ function syncScreens() {
   if (state === "access" || state === "data") extHook("options", "render", state);
   if (state === "gameover") fillGameOver();
   if (state === "practice" || state === "paused") renderPractice(); // [v1.9.1]
+  if (state === "expchoice") renderExpChoice(); // [v2.0.0]
+  if (state === "bosstut") renderBossTutorial(); // [v2.0.0]
   if (state !== "data") disarmReset(); // [v1.7.2] RESET DATA ora è in Salvataggi
 }

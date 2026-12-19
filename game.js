@@ -4,15 +4,18 @@
   Musica menu: "Crystal Cave (song18)" - The Cynic Project / pixelsphere.org (CC0)
   Musica di gioco: "Enchanted Tiki 86" - cynicmusic.com (CC0)
   Musica di gioco 2: "Neon Overdrive" - ChennyZEN, creata con Google Lyria 4 (IA) [v1.9.1]
+  Musica del boss: "The Hollow Protocol" / "Hollow Protocol" - ChennyZEN, create con Google Lyria 4 (IA) [v2.0.0]
 
   [v1.9.4] Modularizzazione: il codice che stava tutto qui è diviso nei file di src/,
   caricati da index.html PRIMA di questo file e in quest'ordine (l'ordine conta):
     src/core/    canvas, dom, config, i18n, state, storage, rng  (base: dati e utilità)
     src/render/  sprites, scenery, effects, items, hud, scene     (solo disegno)
     src/audio/   audio                                            (effetti sonori e musica)
-    src/game/    difficulty, actions, waves, spawn, dash, update  (regole e simulazione)
-    src/modes/   practice                                         (Allenamento)
+    src/game/    difficulty, actions, waves, spawn, dash, boss, update  (regole e simulazione)
+    src/modes/   practice, expedition                                  (Allenamento, Spedizione)
     src/ui/      menu, buttons, pwa                               (schermate e pulsanti)
+  [v2.0.0] src/render/boss.js (arena, Re, avvisi, corruzione) viene dopo hud.js;
+  src/modes/expedition.js viene dopo src/ui/menu.js (usa ACH e i riepiloghi del menu).
     src/input/   input                                            (tastiera, mouse, touch)
   Sono script classici (non moduli ES): condividono le variabili globali, quindi le funzioni
   di un file possono usare quelle di un altro quando vengono CHIAMATE, ma il codice che gira
