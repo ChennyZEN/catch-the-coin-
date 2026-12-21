@@ -81,13 +81,18 @@ function resetGame() {
   perfectRun = 0; // [v1.9.1]
   resetDash(); // [v1.9.2]
   resetBoss(); // [v2.0.0] il boss e la corruzione non sopravvivono alla partita
+  clearExped(); // [v2.1.0] nemmeno carte, livello e mezzi punti della Spedizione
+  clearMovement(); // [v2.1.0] né i tasti rimasti premuti
 }
 function startGame() {
   mode = selectedMode;
   dailyKey = todayKey();
   dailySeed = hashString("ctc-" + dailyKey);
   resetGame();
-  if (mode === "expedition") startExpedition(); // [v2.0.0] nuova corsa con un seme nuovo
+  if (mode === "expedition") {
+    clearRunSave(); // [v2.1.0] una corsa nuova sostituisce quella sospesa
+    startExpedition(); // [v2.0.0] seme nuovo, livello scelto nella schermata della Spedizione
+  }
   restartGameMusic(); // [v1.9.1] ogni partita riparte dalla prima traccia
   applyMusicRate();
   countdown = CONFIG.countdown;
@@ -148,7 +153,9 @@ function drawShards() {
 }
 
 function endRun(reason) {
+  if (state === "dying" || state === "gameover") return; // [v2.1.0] una sola fine per partita
   state = "dying";
+  if (mode === "expedition") clearRunSave(); // [v2.1.0] corsa finita: non si può più riprendere
   if (reason === "time") {
     dyingTimer = 0.9;
     playerHidden = false;
@@ -184,10 +191,11 @@ function finishGame() {
   stats.games++;
   stats.playTime += runTime;
   stats.bestStage = Math.max(stats.bestStage, stage + 1);
-  const prev = mode === "daily" ? stats.daily[dailyKey] || 0 : stats.best[mode] || 0;
+  const prev = mode === "daily" ? stats.daily[dailyKey] || 0 : bestFor(mode);
   newRecord = score > prev;
   if (newRecord) {
     if (mode === "daily") stats.daily[dailyKey] = score;
+    else if (expSoft()) stats.expx.xBest = score; // [v2.1.0] record a parte
     else stats.best[mode] = score;
   }
   if (mode === "expedition") expFinish(); // [v2.0.0] statistiche separate, titoli, skin del Re

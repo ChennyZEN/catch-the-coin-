@@ -14,7 +14,7 @@ function corridorRow(s, w) {
   return { bats };
 }
 function buildStairs(tier) {
-  const narrow = tier >= 2 && (!fairPlayMode() || stage + 1 >= CONFIG.narrowStairsStage);
+  const narrow = tier >= 2 && (!fairPlayMode() || curveStage() + 1 >= CONFIG.narrowStairsStage);
   const w = narrow ? 0 : 1; // corridoio largo 3 celle, poi stretto 1
   const dir = rnd() < 0.5 ? 1 : -1;
   let s = dir === 1 ? 0 : 5;
@@ -112,10 +112,10 @@ function choosePath(rows) {
   return path;
 }
 function buildWavePlan() {
-  const tier = stage >= 4 ? 2 : stage >= 2 ? 1 : 0;
+  const tier = curveStage() >= 4 ? 2 : curveStage() >= 2 ? 1 : 0; // [v2.1.0]
   let pool = Object.keys(PATTERNS).filter((id) => {
     const pattern = PATTERNS[id];
-    return stage >= (fairPlayMode() ? pattern.fairFrom ?? pattern.from : pattern.from);
+    return curveStage() >= (fairPlayMode() ? pattern.fairFrom ?? pattern.from : pattern.from);
   });
   if (!pool.length) pool = ["wall"];
   let id = pool[Math.floor(rnd() * pool.length)];
@@ -175,6 +175,7 @@ function spawnWave() {
     const size = kind === "gold" ? CONFIG.goldSize : CONFIG.itemSize;
     const it = makeItem(c * colW + colW / 2 - size / 2, kind);
     it.y = -size - r * rowGap;
+    it.speedMul = expBatSpeedMul(); // [v2.1.0] la scia guida scende insieme alla sua fila (1 di norma)
     items.push(it);
   });
   // monete "da rischio" in zone raggiungibili solo con abilità
@@ -200,7 +201,7 @@ function startStage() {
     wavePlan = buildWavePlan();
     waveGap = wavePlan.path[0];
   }
-  waveTimer = fairPlayMode() && stage < 5 ? CONFIG.waveWarningEarly : CONFIG.waveWarning;
+  waveTimer = fairPlayMode() && curveStage() < 5 ? CONFIG.waveWarningEarly : CONFIG.waveWarning;
   wavePending = true;
   bannerText = t("stage") + " " + (stage + 1);
   // [v2.0.0] in Spedizione il primo stage di un settore annuncia il settore
@@ -208,6 +209,7 @@ function startStage() {
     bannerText = t("exp_sector") + " " + (exped.sector + 1);
   bannerTimer = waveTimer + 0.4;
   windTimer = Math.max(windTimer, 4);
+  if (expSoft()) expGiveShield(); // [v2.1.0] Esploratore: uno scudo a ogni stage
   SFX.warning();
   applyMusicRate();
 }

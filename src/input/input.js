@@ -3,6 +3,11 @@
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 
 // ---- INPUT ----
+// [v2.1.0] "A" e "a" sono lo stesso tasto: con Maiusc o Bloc Maiusc cambiati tra pressione e rilascio
+// la direzione restava premuta. I tasti con un nome (frecce, Enter...) restano come sono.
+function keyName(key) {
+  return key && key.length === 1 ? key.toLowerCase() : key;
+}
 function setTargetFromPointer(e) {
   // [v1.8.0] dallo schermo alle coordinate del campo (il canvas copre tutto lo schermo)
   const r = canvas.getBoundingClientRect();
@@ -27,13 +32,13 @@ window.addEventListener("keydown", (e) => {
   if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   unlockAudio();
   if (e.key === "ArrowUp" && state === "playing") e.preventDefault(); // [v1.9.2]
-  keys[e.key] = true;
+  keys[keyName(e.key)] = true;
   if (e.repeat) return;
   // [v1.9.2] Dash: W, freccia su o X (solo pressione nuova, non il tasto tenuto)
   if (["w", "W", "ArrowUp", "x", "X"].includes(e.key)) requestDash();
   if ((e.key === " " || e.key === "Enter") && (state === "menu" || state === "gameover")) {
     SFX.click();
-    startGame();
+    playSelected(); // [v2.1.0] la Spedizione passa dalla sua schermata
   } else if ((e.key === " " || e.key === "Enter") && state === "practice") {
     SFX.click(); // [v1.9.1] Invio o Spazio: riparte la stessa sessione
     if (practice.last && practice.last.boss) startBossPractice(practice.last.boss); // [v2.0.0]
@@ -42,6 +47,12 @@ window.addEventListener("keydown", (e) => {
     SFX.click(); // [v2.0.0] Invio: parte lo scontro di prova
     startBossPractice(practice.boss);
   }
+  // [v2.1.0] schermata della Spedizione: Invio riprende la corsa sospesa o ne inizia una, frecce = livello
+  else if ((e.key === " " || e.key === "Enter") && state === "expsetup") {
+    SFX.click();
+    expSetupEnter();
+  } else if (state === "expsetup" && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
+    chooseExpLevel(e.key === "ArrowLeft" ? -1 : 1);
   // [v2.0.0] scelta della Spedizione: tasti 1, 2, 3
   if (state === "expchoice" && e.key >= "1" && e.key <= "3") chooseExpCard(Number(e.key) - 1);
   if (state === "bosstut" && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
@@ -58,7 +69,8 @@ window.addEventListener("keydown", (e) => {
       state === "howto" ||
       state === "stats" ||
       state === "settings" ||
-      state === "progress")
+      state === "progress" ||
+      state === "expsetup") // [v2.1.0]
   )
     goToMenu();
   // [v1.7.2] Esc nelle schermate nuove
@@ -73,7 +85,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "f" || e.key === "F") toggleFullscreen();
 });
 window.addEventListener("keyup", (e) => {
-  keys[e.key] = false;
+  keys[keyName(e.key)] = false;
 });
 
 canvas.addEventListener("pointermove", (e) => {

@@ -6,8 +6,8 @@
 function movePlayer(dt) {
   const maxSpeed = currentPlayerSpeed();
   let dir = 0;
-  if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dir -= 1;
-  if (keys["ArrowRight"] || keys["d"] || keys["D"]) dir += 1;
+  if (keys["ArrowLeft"] || keys["a"]) dir -= 1; // [v2.1.0] le lettere arrivano sempre minuscole (input.js)
+  if (keys["ArrowRight"] || keys["d"]) dir += 1;
   if (dir !== 0) dash.face = dir; // [v1.9.2]
   else if (Math.abs(player.vx) > 20) dash.face = Math.sign(player.vx);
   if (updateDash(dt, dir)) return; // [v1.9.2] durante lo scatto il movimento normale è sospeso
@@ -53,6 +53,88 @@ function movePlayer(dt) {
       size: 2 + Math.random() * 2,
       color: "#cbb8ff"
     });
+  }
+}
+
+function pickPowerup(it) {
+  const cx = it.x + it.size / 2;
+  const cy = it.y + it.size / 2;
+  activatePowerup(it.kind);
+  if (mode !== "practice") stats.powerups++; // [v1.9.1]
+  run.powerups++;
+  player.pop = 1.2;
+  burst(cx, cy, "#ffffff", 14);
+  popup(cx, cy, t(it.kind), "#ffffff");
+}
+/* [v2.1.0] COLPI DEL PASSO. Prima si raccolgono tutti i pericoli che toccano il personaggio (pipistrelli
+   e corpo del Re in picchiata), poi resolveHits() (src/game/rules.js) decide in un colpo solo:
+   l'ordine degli oggetti nell'array non conta più. Uno scudo toccato nello stesso passo vale subito.
+   Restituisce true se il colpo è fatale: monete, sfiori e avanzamenti dello stesso passo non contano,
+   nemmeno l'ultima moneta contro il Re. */
+function takeHits(pBox, itemBox) {
+  const touching = (it) => !(it.delay > 0) && overlaps(pBox, itemBox(it));
+  const bats = items.filter((it) => it.bad && touching(it));
+  const body = boss.on && boss.step === "dive" && !playerHidden && overlaps(pBox, bossDiveBox());
+  if (!bats.length && !body) return false;
+  for (const it of items.filter((o) => o.kind === "shield" && touching(o))) {
+    pickPowerup(it);
+    items.splice(items.indexOf(it), 1);
+  }
+  // più in basso = arrivato prima: serve solo a disegnare gli effetti sempre nello stesso punto
+  bats.sort((a, b) => b.y - a.y || a.x - b.x);
+  const res = resolveHits({
+    threats: (body ? ["body"] : []).concat(bats.map(() => "bat")),
+    invulnerable: invuln > 0,
+    shield,
+    timed: mode === "time",
+    secondWind: expSecondWindReady(),
+    lives
+  });
+  shield = res.shield;
+  lives = res.lives;
+  let n = 0;
+  for (const { threat, result } of res.hits) {
+    const it = threat === "bat" ? bats[n++] : null;
+    if (result === "pass") continue;
+    const cx = it ? it.x + it.size / 2 : player.x + player.w / 2;
+    const cy = it ? it.y + it.size / 2 : player.y + player.h / 2;
+    if (it) items.splice(items.indexOf(it), 1);
+    else if (result === "hurt") boss.hits++;
+    hitEffects(result, cx, cy, !it);
+  }
+  return res.dead;
+}
+// conseguenze di un colpo già deciso: tempi, combo, suoni, scintille
+function hitEffects(result, cx, cy, fromBody) {
+  if (result === "shield") {
+    run.shieldSaves++;
+    if (fromBody) invuln = 1; // il Re resta addosso per qualche passo: lo scudo vale per tutto il contatto
+    SFX.shieldBreak();
+    burst(cx, cy, "#4cc9f0", 20);
+    popup(cx, cy, t("shield") + "!", "#4cc9f0");
+    shake = 6;
+    hitStop = Math.max(hitStop, CONFIG.hitStopShield);
+    vibrate(80); // [v1.7.2]
+    checkAch();
+  } else if (result === "time") {
+    timeLeft = Math.max(0, timeLeft - CONFIG.timePenalty);
+    invuln = CONFIG.invulnTime;
+    if (!feverActive()) feverMeter *= 0.5;
+    SFX.hit();
+    burst(cx, cy, "#f72585", 18);
+    popup(player.x + player.w / 2, player.y, "-" + CONFIG.timePenalty + "s", "#ff4d6d");
+    shake = 8;
+    flash = 0.5;
+    streak = 0;
+    vibrate(120); // [v1.7.2]
+  } else if (result === "second") {
+    expSecondWind(cx, cy); // [v2.0.0] "Ultimo respiro" (una volta per corsa)
+  } else {
+    SFX.hit();
+    burst(cx, cy, "#f72585", 18);
+    shake = 10;
+    flash = 0.8;
+    streak = 0;
   }
 }
 
@@ -180,56 +262,20 @@ function update(dt) {
     }
   }
 
-  let dead = false;
   const pBox = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
+  const batScale = batHitboxNow(); // [v2.1.0] letta una volta: non cambia a metà del passo
+  const itemBox = (it) => box(it.x, it.y, it.size, it.size, it.bad ? batScale : CONFIG.coinHitbox);
+  if (takeHits(pBox, itemBox)) return endRun("bat"); // [v2.1.0] colpo fatale: il resto del passo non conta
   items = items.filter((it) => {
     if (it.delay > 0) return true;
-    const iBox = box(it.x, it.y, it.size, it.size, it.bad ? batHitboxNow() : CONFIG.coinHitbox);
+    const iBox = itemBox(it);
     if (overlaps(pBox, iBox)) {
       const cx = it.x + it.size / 2;
       const cy = it.y + it.size / 2;
       if (it.bad) {
-        if (shield) {
-          shield = false;
-          run.shieldSaves++;
-          SFX.shieldBreak();
-          burst(cx, cy, "#4cc9f0", 20);
-          popup(cx, cy, t("shield") + "!", "#4cc9f0");
-          shake = 6;
-          hitStop = Math.max(hitStop, CONFIG.hitStopShield);
-          vibrate(80); // [v1.7.2]
-          checkAch();
-        } else if (invuln > 0) {
-          return true;
-        } else if (mode === "time") {
-          timeLeft = Math.max(0, timeLeft - CONFIG.timePenalty);
-          invuln = CONFIG.invulnTime;
-          if (!feverActive()) feverMeter *= 0.5;
-          SFX.hit();
-          burst(cx, cy, "#f72585", 18);
-          popup(pcx, player.y, "-" + CONFIG.timePenalty + "s", "#ff4d6d");
-          shake = 8;
-          flash = 0.5;
-          streak = 0;
-          vibrate(120); // [v1.7.2]
-        } else if (expSecondWind(cx, cy)) {
-          // [v2.0.0] "Ultimo respiro": il colpo non uccide (una volta per corsa)
-        } else {
-          lives--;
-          SFX.hit();
-          burst(cx, cy, "#f72585", 18);
-          shake = 10;
-          flash = 0.8;
-          streak = 0;
-          if (lives <= 0) dead = true;
-        }
+        return true; // passato durante l'invulnerabilità (i colpi li ha già risolti takeHits)
       } else if (it.power) {
-        activatePowerup(it.kind);
-        if (mode !== "practice") stats.powerups++; // [v1.9.1]
-        run.powerups++;
-        player.pop = 1.2;
-        burst(cx, cy, "#ffffff", 14);
-        popup(cx, cy, t(it.kind), "#ffffff");
+        pickPowerup(it);
       } else {
         // [v1.9.1] in Allenamento la difficoltà resta quella scelta e le statistiche non cambiano
         const practicing = mode === "practice";
@@ -243,8 +289,8 @@ function update(dt) {
         run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
         codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
         if (streak === CONFIG.comboStep) codexSeen("combo");
-        // [v2.0.0] expScoreMul() vale 1 fuori dalla Spedizione (patto dell'avidità: x1,5)
-        const value = Math.round((it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult() * expScoreMul());
+        // [v2.1.0] patto dell'avidità: +50% esatto, il mezzo punto passa alla raccolta successiva
+        const value = expPoints((it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult());
         score += value;
         player.pop = it.kind === "gold" ? 1.3 : 1;
         if (it.kind === "gold") {
@@ -305,10 +351,7 @@ function update(dt) {
     return true;
   });
 
-  if (dead) endRun("bat");
-  else {
-    if (mode === "practice") updatePractice(dt); // [v1.9.1]
-    if (boss.on) bossUpdate(dt); // [v2.0.0] Re dei Pipistrelli
-    if (mode === "expedition") expUpdate(dt); // [v2.0.0] settori e scelte
-  }
+  if (mode === "practice") updatePractice(dt); // [v1.9.1]
+  if (boss.on) bossUpdate(dt); // [v2.0.0] Re dei Pipistrelli
+  if (mode === "expedition") expUpdate(dt); // [v2.0.0] settori e scelte
 }

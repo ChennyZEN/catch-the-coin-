@@ -30,7 +30,7 @@ el.installBtn.addEventListener("click", async () => {
 let swUpdateReady = false; // [audit] nuova versione pronta (vedi reloadIfUpdated)
 const IS_LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if ("serviceWorker" in navigator) {
-  if (location.search.includes("nopwa")) {
+  if (urlFlag("nopwa")) {
     const scope = new URL("./", location.href).href;
     navigator.serviceWorker.getRegistrations().then((list) => {
       for (const r of list) {
@@ -44,7 +44,7 @@ if ("serviceWorker" in navigator) {
   } else if (
     location.protocol.startsWith("http") &&
     window.self === window.top &&
-    (!IS_LOCAL || location.search.includes("pwa"))
+    (!IS_LOCAL || urlFlag("pwa"))
   ) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -85,6 +85,7 @@ function syncScreens() {
     social: el.social, // [v1.9.3]
     practice: el.practice, // [v1.9.1]
     expchoice: el.expChoice, // [v2.0.0]
+    expsetup: el.expSetup, // [v2.1.0]
     bosstut: el.bossTut, // [v2.0.0]
     paused: el.pause,
     gameover: el.gameover
@@ -96,7 +97,7 @@ function syncScreens() {
   $("btn-fullscreen").classList.toggle(
     "hidden",
     !FS_OK ||
-      !["menu", "paused", "gameover", "settings", "access", "social", "practice"].includes(state)
+      !["menu", "paused", "gameover", "settings", "access", "social", "practice", "expsetup"].includes(state)
   );
   if (state === "menu") refreshModeUI();
   if (state === "menu") reloadIfUpdated(); // [audit]
@@ -108,6 +109,8 @@ function syncScreens() {
   if (state === "gameover") fillGameOver();
   if (state === "practice" || state === "paused") renderPractice(); // [v1.9.1]
   if (state === "expchoice") renderExpChoice(); // [v2.0.0]
+  if (state === "expsetup") renderExpSetup(); // [v2.1.0]
+  if (state === "paused") $("pause-note").textContent = mode === "expedition" ? t(loadRunSave() ? "exp_pause_saved" : "exp_pause_lost") : "";
   if (state === "bosstut") renderBossTutorial(); // [v2.0.0]
   if (state !== "data") disarmReset(); // [v1.7.2] RESET DATA ora è in Salvataggi
 }

@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="Assets/coin.png" />
     <link rel="apple-touch-icon" href="Assets/icon-192.png" />
     <link rel="preload" href="Assets/exo2.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=2.0.1" />
+    <link rel="stylesheet" href="style.css?v=2.1.0" />
   </head>
   <body>
     <!-- [v1.8.0] il canvas copre tutto lo schermo; i menu stanno sopra il campo di gioco -->
@@ -40,7 +40,7 @@
 
       <!-- MAIN MENU -->
       <div id="screen-menu" class="screen">
-        <p class="version">v2.0.1</p>
+        <p class="version">v2.1.0</p>
         <img class="menu-coin" src="Assets/coin.png" alt="" onerror="this.style.display = 'none'" />
         <h1>Catch the Coin</h1>
         <!-- [v1.9.2] START subito sotto il titolo; record, progressi e modalità sotto -->
@@ -143,13 +143,37 @@
         <button id="btn-btut-back" class="btn btn-small" data-i18n="back">BACK</button>
       </div>
 
+      <!-- EXPEDITION SETUP [v2.1.0]: corsa sospesa e livello -->
+      <div id="screen-expsetup" class="screen panel hidden">
+        <h2 data-i18n="mode_expedition">Expedition</h2>
+        <div id="exp-resume-box" class="exp-resume hidden">
+          <p id="exp-resume-text"></p>
+          <button id="btn-exp-resume" class="btn btn-primary" data-i18n="exp_resume">RESUME RUN</button>
+        </div>
+        <p class="setting-label" data-i18n="exp_level">Level</p>
+        <div class="pr-stepper exp-stepper">
+          <button id="btn-exp-minus" class="btn btn-small" aria-label="-1">−</button>
+          <strong id="exp-level-name" class="exp-level-name" role="status">Standard</strong>
+          <button id="btn-exp-plus" class="btn btn-small" aria-label="+1">+</button>
+        </div>
+        <div id="exp-level-info" class="exp-level-info"></div>
+        <p id="exp-level-lock" class="setting-label"></p>
+        <p id="exp-level-best" class="stat"></p>
+        <button id="btn-exp-start" class="btn btn-primary" data-i18n="exp_new_run">NEW RUN</button>
+        <p id="exp-new-warn" class="setting-label"></p>
+        <button id="btn-exp-back" class="btn btn-small" data-i18n="back">BACK</button>
+      </div>
+
       <!-- EXPEDITION CHOICE [v2.0.0] -->
       <div id="screen-expchoice" class="screen panel hidden">
         <h2 id="exp-choice-title">CHOOSE</h2>
         <p class="mode-desc" data-i18n="exp_choose_info"></p>
         <div id="exp-cards" class="exp-cards"></div>
         <p id="exp-have" class="setting-label"></p>
-        <button id="btn-exp-quit" class="btn btn-small" data-i18n="exp_quit">GIVE UP</button>
+        <div class="row-buttons">
+          <button id="btn-exp-save" class="btn btn-small" data-i18n="exp_save_quit">SAVE AND QUIT</button>
+          <button id="btn-exp-quit" class="btn btn-small" data-i18n="exp_quit">GIVE UP</button>
+        </div>
       </div>
 
       <!-- CUSTOMIZE (SKINS) -->
@@ -180,6 +204,7 @@
           <p data-i18n="htp_biomes"></p>
           <p data-i18n="htp_modes"></p>
           <p data-i18n="htp_exp"></p>
+          <p data-i18n="htp_exp_levels"></p>
           <p data-i18n="htp_skins"></p>
           <p data-i18n="htp_keys"></p>
           <p data-i18n="htp_full"></p>
@@ -347,6 +372,7 @@
         <h2 data-i18n="pause">PAUSE</h2>
         <button id="btn-resume" class="btn btn-primary" data-i18n="resume">RESUME</button>
         <button id="btn-pause-menu" class="btn" data-i18n="menu">MENU</button>
+        <p id="pause-note" class="setting-label"></p>
         <div class="volumes">
           <label
             ><span data-i18n="music">Music</span>
@@ -376,40 +402,44 @@
       </div>
     </div>
 
-    <script src="src/core/canvas.js?v=2.0.1"></script>
-    <script src="src/core/dom.js?v=2.0.1"></script>
-    <script src="src/core/config.js?v=2.0.1"></script>
-    <script src="src/core/i18n.js?v=2.0.1"></script>
-    <script src="src/lang/es.js?v=2.0.1"></script>
-    <script src="src/lang/de.js?v=2.0.1"></script>
-    <script src="src/lang/fr.js?v=2.0.1"></script>
-    <script src="src/core/state.js?v=2.0.1"></script>
-    <script src="src/core/storage.js?v=2.0.1"></script>
-    <script src="src/core/rng.js?v=2.0.1"></script>
-    <script src="src/render/sprites.js?v=2.0.1"></script>
-    <script src="src/audio/audio.js?v=2.0.1"></script>
-    <script src="src/render/scenery.js?v=2.0.1"></script>
-    <script src="src/game/difficulty.js?v=2.0.1"></script>
-    <script src="src/game/actions.js?v=2.0.1"></script>
-    <script src="src/game/waves.js?v=2.0.1"></script>
-    <script src="src/modes/practice.js?v=2.0.1"></script>
-    <script src="src/ui/menu.js?v=2.0.1"></script>
-    <script src="src/modes/expedition.js?v=2.0.1"></script>
-    <script src="src/render/effects.js?v=2.0.1"></script>
-    <script src="src/game/spawn.js?v=2.0.1"></script>
-    <script src="src/ui/buttons.js?v=2.0.1"></script>
-    <script src="src/ui/pwa.js?v=2.0.1"></script>
-    <script src="src/input/input.js?v=2.0.1"></script>
-    <script src="src/game/dash.js?v=2.0.1"></script>
-    <script src="src/game/boss.js?v=2.0.1"></script>
-    <script src="src/game/update.js?v=2.0.1"></script>
-    <script src="src/render/items.js?v=2.0.1"></script>
-    <script src="src/render/hud.js?v=2.0.1"></script>
-    <script src="src/render/boss.js?v=2.0.1"></script>
-    <script src="src/render/scene.js?v=2.0.1"></script>
-    <script src="game.js?v=2.0.1"></script>
-    <script src="progress.js?v=2.0.1"></script>
-    <script src="options.js?v=2.0.1"></script>
-    <script src="welcome.js?v=2.0.1"></script>
+    <script src="src/core/canvas.js?v=2.1.0"></script>
+    <script src="src/core/dom.js?v=2.1.0"></script>
+    <script src="src/core/config.js?v=2.1.0"></script>
+    <script src="src/core/i18n.js?v=2.1.0"></script>
+    <script src="src/lang/es.js?v=2.1.0"></script>
+    <script src="src/lang/de.js?v=2.1.0"></script>
+    <script src="src/lang/fr.js?v=2.1.0"></script>
+    <script src="src/core/state.js?v=2.1.0"></script>
+    <script src="src/core/validate.js?v=2.1.0"></script>
+    <script src="src/core/storage.js?v=2.1.0"></script>
+    <script src="src/core/rng.js?v=2.1.0"></script>
+    <script src="src/game/rules.js?v=2.1.0"></script>
+    <script src="src/render/sprites.js?v=2.1.0"></script>
+    <script src="src/audio/audio.js?v=2.1.0"></script>
+    <script src="src/render/scenery.js?v=2.1.0"></script>
+    <script src="src/game/difficulty.js?v=2.1.0"></script>
+    <script src="src/game/actions.js?v=2.1.0"></script>
+    <script src="src/game/waves.js?v=2.1.0"></script>
+    <script src="src/modes/practice.js?v=2.1.0"></script>
+    <script src="src/ui/menu.js?v=2.1.0"></script>
+    <script src="src/modes/expedition.js?v=2.1.0"></script>
+    <script src="src/modes/expedition-levels.js?v=2.1.0"></script>
+    <script src="src/modes/expedition-save.js?v=2.1.0"></script>
+    <script src="src/render/effects.js?v=2.1.0"></script>
+    <script src="src/game/spawn.js?v=2.1.0"></script>
+    <script src="src/ui/buttons.js?v=2.1.0"></script>
+    <script src="src/ui/pwa.js?v=2.1.0"></script>
+    <script src="src/input/input.js?v=2.1.0"></script>
+    <script src="src/game/dash.js?v=2.1.0"></script>
+    <script src="src/game/boss.js?v=2.1.0"></script>
+    <script src="src/game/update.js?v=2.1.0"></script>
+    <script src="src/render/items.js?v=2.1.0"></script>
+    <script src="src/render/hud.js?v=2.1.0"></script>
+    <script src="src/render/boss.js?v=2.1.0"></script>
+    <script src="src/render/scene.js?v=2.1.0"></script>
+    <script src="game.js?v=2.1.0"></script>
+    <script src="progress.js?v=2.1.0"></script>
+    <script src="options.js?v=2.1.0"></script>
+    <script src="welcome.js?v=2.1.0"></script>
   </body>
 </html>

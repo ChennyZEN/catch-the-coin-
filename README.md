@@ -18,10 +18,23 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 ## Balance bot
 `npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. `node tools/balance/expedition.js` does the same for the Expedition and the boss fight (wins, run and boss length, card choices, same result at 30/60/144 Hz). A report is made before every release and compared with the previous version.
 
-## Code structure (v1.9.4, v2.0.0)
+## Code structure (v1.9.4, v2.0.0, v2.1.0)
 The game is split into small plain JavaScript files in `src/` (core, render, audio, game, modes, ui, input), loaded by `index.html` in a fixed order; `game.js` keeps only the game loop and the start-up. Since v2.0.0 the Expedition lives in `src/modes/expedition.js` and the boss in `src/game/boss.js` (rules) and `src/render/boss.js` (drawing). `node tools/trace.js --compare <folder>` plays fixed-seed runs on two copies of the game and tells whether they behave exactly the same (state, drawing and saves, frame by frame).
 
+Since v2.1.0 the rules that can be tested on their own (speed, hits, points, record checks) are pure functions in `src/game/rules.js` and `src/core/validate.js`; `src/modes/expedition-levels.js` holds the Expedition levels and `src/modes/expedition-save.js` the saved run. `node tools/balance/expedition-study.js` compares the Expedition before and after a change on the same seeds, split by player profile and sector.
+
+Test switches in the address (`?test`, `?debug`, `?unlockall`, `?pattern=`) work only with an exact name, and an empty value, `1` or `true` (`?pattern=` takes a wave name). Sessions that change the rules or the unlocks keep their saves apart from the real ones.
+
 ## Version history 
+### v2.1.0
+- **Resume an Expedition**: the run saves itself at every card choice and before the King. Close the game and pick it up later
+- **Explorer**, a gentler Expedition level for new players, without the King's rewards
+- **Ascension I-V**: beat the King to unlock the next level, each with one more curse and a title
+- Speed cards now work at top speed too, and pacts give exactly what they promise (+50% points, items 15% more often)
+- Same hit, same result: what protects you (shield, Last Breath) no longer depends on the order of the objects
+- Imports with a broken record are refused, and a broken record in your save no longer costs you the others
+- [Patch notes](release-notes/v2.1.0.md)
+
 
 ### v2.0.1
 - Three new languages: **Spanish, German and French** (five in total, chosen automatically from your browser and changeable in Settings)
@@ -169,7 +182,6 @@ The game is split into small plain JavaScript files in `src/` (core, render, aud
 - First public release
 
 ## Roadmap
-- Expedition for everyone: an easier level for new players, Ascension levels and resuming a run
 - New enemies, a mini-boss and more cards
 - Daily Expedition and shareable run codes
 - Controller support and a second boss

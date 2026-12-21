@@ -15,12 +15,18 @@ function biomeActive() {
 
 function progress() {
   // [v2.0.0] in Spedizione gli stage sono più lunghi: la curva resta quella di Classic stage per stage
-  if (mode === "expedition") return coinsCaught * (CONFIG.stageSize / CONFIG.expStageSize);
+  // [v2.1.0] da Esploratore la curva sale al 60%
+  if (mode === "expedition") return coinsCaught * (CONFIG.stageSize / stageSizeNow()) * expCurve();
   return coinsCaught * (mode === "zen" ? CONFIG.zenRamp : 1);
 }
 // [v2.0.0] monete per stage: in Spedizione di più, per una corsa di 5-7 minuti
 function stageSizeNow() {
-  return mode === "expedition" ? CONFIG.expStageSize : CONFIG.stageSize;
+  return mode === "expedition" ? expStageCoins(exped.level) : CONFIG.stageSize;
+}
+// [v2.1.0] stage usato dalla curva (ondate, pipistrelli speciali, pressione): è lo stage vero in
+// tutte le modalità, tranne da Esploratore, dove la curva resta indietro
+function curveStage() {
+  return expSoft() ? Math.floor(stage * CONFIG.expXCurve) : stage;
 }
 // [v1.8.2] stage parte da zero. Le soglie della curva sono i numeri visibili.
 function fairPlayMode() {
@@ -28,20 +34,25 @@ function fairPlayMode() {
   return mode === "classic" || mode === "daily" || mode === "practice" || mode === "expedition";
 }
 function stageRamp(first, last) {
-  return Math.max(0, Math.min(1, (stage + 1 - first) / (last - first)));
+  return Math.max(0, Math.min(1, (curveStage() + 1 - first) / (last - first)));
 }
 function batHitboxNow() {
   if (!fairPlayMode())
-    return stage < CONFIG.batHitboxEarlyStages ? CONFIG.batHitboxEarly : CONFIG.batHitbox;
+    return curveStage() < CONFIG.batHitboxEarlyStages ? CONFIG.batHitboxEarly : CONFIG.batHitbox;
   const t = stageRamp(CONFIG.batHitboxEarlyStages, CONFIG.fullPressureStage);
   return CONFIG.batHitboxEarly + (CONFIG.batHitbox - CONFIG.batHitboxEarly) * t;
 }
 function currentPlayerSpeed() {
-  // [v2.0.0] expSpeedMul() = 1 fuori dalla Spedizione
-  return Math.min(
-    (CONFIG.playerSpeed + progress() * CONFIG.playerSpeedGain) * expSpeedMul(),
-    CONFIG.playerSpeedMax
-  );
+  // [v2.1.0] regola in src/game/rules.js: le carte moltiplicano la velocità DOPO il tetto della base
+  // (prima il tetto annullava "Piedi leggeri" e il Patto della fretta). 1 fuori dalla Spedizione.
+  return playerSpeedRule({
+    progress: progress(),
+    start: CONFIG.playerSpeed,
+    gain: CONFIG.playerSpeedGain,
+    max: CONFIG.playerSpeedMax,
+    mul: expSpeedMul(),
+    mulMax: EXP_LIMITS.speedMul
+  });
 }
 // [v1.7.0] la caduta accelera meno dopo le prime 60 monete
 function currentFall() {
@@ -63,12 +74,12 @@ function currentSpawnInterval() {
 function effBadChance() {
   if (mode === "zen" || calmTimer > 0) return 0;
   let b = Math.min(CONFIG.badMax, CONFIG.badStart + progress() * CONFIG.badRamp);
-  if (stage >= 5) {
+  if (curveStage() >= 5) {
     const t = fairPlayMode() ? stageRamp(6, CONFIG.fullPressureStage) : 1;
     b = CONFIG.badTransition + (CONFIG.badLate - CONFIG.badTransition) * t;
   }
   if (feverActive()) b += CONFIG.feverBadAdd;
-  return b;
+  return b * expBadMul(); // [v2.1.0] 1 fuori dalla Spedizione
 }
 function effGoldChance() {
   let g = (mode === "zen" ? CONFIG.zenGoldChance : CONFIG.goldChance) * expGoldMul(); // [v2.0.0]
@@ -109,10 +120,9 @@ function registerGraze(perfect) {
   grazeChain = grazeTimer > 0 ? grazeChain + 1 : 1;
   grazeTimer = CONFIG.grazeChainTime;
   // [v2.0.0] dono "Sfioratore" e patto dell'avidità (neutri fuori dalla Spedizione)
-  const pts = Math.round(
+  const pts = expPoints(
     (CONFIG.grazePoints + Math.min(grazeChain - 1, CONFIG.grazeChainMax) + expGrazeAdd()) *
-      (feverActive() ? CONFIG.feverMult : 1) *
-      expScoreMul()
+      (feverActive() ? CONFIG.feverMult : 1)
   );
   score += pts;
   run.grazes++;

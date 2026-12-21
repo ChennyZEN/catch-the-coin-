@@ -223,6 +223,9 @@ function checkSave(text) {
   if (!isPlainObj(obj.stats)) return { ok: false, error: "imp_not_save" };
   const schema = Math.floor(Number(obj.stats.schema) || 1);
   if (schema > SCHEMA) return { ok: false, error: "imp_too_new" };
+  // [v2.1.0] un record non valido ferma tutto prima di qualunque scrittura
+  const bad = recordErrors(obj.stats);
+  if (bad.length) return { ok: false, error: "imp_bad_record", vars: { f: bad.slice(0, 3).join(", ") } };
   return {
     ok: true,
     stats: cleanStats(obj.stats, schema),
@@ -258,7 +261,7 @@ function importClick(text) {
   }
   const res = checkSave(text);
   if (!res.ok) {
-    setDataMsg(res.error);
+    setDataMsg(res.error, res.vars);
     return;
   }
   importPending = res;
@@ -275,15 +278,15 @@ const BACKUP_KEY = "ctcProgressBackup";
 function replaceProgress(nextStats, nextSettings) {
   const written = [];
   function write(key, value) {
-    const old = localStorage.getItem(key);
+    const old = saves.get(key);
     if (old === value) return;
-    localStorage.setItem(key, value);
+    saves.set(key, value);
     written.push({ key, old, value });
-    if (localStorage.getItem(key) !== value) throw new Error("Save verification failed");
+    if (saves.get(key) !== value) throw new Error("Save verification failed");
   }
   try {
     if (reloadingSave) return false;
-    if (!checkSaveRevision() || localStorage.getItem("ctcSettings") !== settingsRevision) {
+    if (!checkSaveRevision() || saves.get("ctcSettings") !== settingsRevision) {
       setDataMsg("imp_conflict");
       return false;
     }
@@ -300,19 +303,20 @@ function replaceProgress(nextStats, nextSettings) {
     write("ctcStats", next);
     statsRevision = next;
     settingsRevision = prefs;
+    clearRunSave(); // [v2.1.0] la corsa sospesa era dei progressi appena sostituiti
     $("btn-restore")?.classList.remove("hidden");
     return true;
   } catch (err) {
     let restored = true;
     for (const { key, old, value } of written.reverse()) {
       try {
-        if (localStorage.getItem(key) !== value) {
+        if (saves.get(key) !== value) {
           restored = false;
           continue;
         }
-        if (old === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, old);
-        if (localStorage.getItem(key) !== old) restored = false;
+        if (old === null) saves.remove(key);
+        else saves.set(key, old);
+        if (saves.get(key) !== old) restored = false;
       } catch (rollbackError) {
         restored = false;
       }
@@ -333,7 +337,7 @@ function applyImport(res) {
 function previewBackup() {
   disarmImport();
   try {
-    const text = localStorage.getItem(BACKUP_KEY);
+    const text = saves.get(BACKUP_KEY);
     if (!text) return setDataMsg("imp_not_save");
     $("data-area").value = text;
     importClick(text);
@@ -365,7 +369,7 @@ function optionsRender(which) {
     setDataMsg("");
     $("data-area").placeholder = t("data_placeholder");
     try {
-      $("btn-restore").classList.toggle("hidden", !localStorage.getItem(BACKUP_KEY));
+      $("btn-restore").classList.toggle("hidden", !saves.get(BACKUP_KEY));
     } catch (e) {
       $("btn-restore").classList.add("hidden");
     }
@@ -416,6 +420,7 @@ Object.assign(I18N.en, {
   imp_format: "This save format is not supported.",
   imp_too_new: "This save comes from a newer version: update the game first.",
   imp_too_big: "This file is too big to be a save.",
+  imp_bad_record: "This save has an invalid record ({f}). Nothing was changed.", // [v2.1.0]
   imp_storage: "The browser blocked saving. Nothing was changed."
 });
 Object.assign(I18N.it, {
@@ -461,6 +466,7 @@ Object.assign(I18N.it, {
   imp_format: "Questo formato di salvataggio non è supportato.",
   imp_too_new: "Questo salvataggio viene da una versione più nuova: aggiorna prima il gioco.",
   imp_too_big: "Questo file è troppo grande per essere un salvataggio.",
+  imp_bad_record: "Questo salvataggio ha un record non valido ({f}). Non è cambiato nulla.", // [v2.1.0]
   imp_storage: "Il browser ha bloccato il salvataggio. Non è cambiato nulla."
 });
 

@@ -7,6 +7,7 @@ function refreshModeUI() {
   modeBtns.forEach((b) => b.classList.toggle("selected", b.dataset.mode === selectedMode));
   let d = t("desc_" + selectedMode);
   if (selectedMode === "daily") d += " (" + todayKey() + ")";
+  if (selectedMode === "expedition" && loadRunSave()) d = t("exp_saved_menu"); // [v2.1.0] corsa sospesa
   el.modeDesc.textContent = d;
   el.menuRecord.textContent = bestFor(selectedMode);
   progressHook("menu"); // [v1.7.1]
@@ -115,6 +116,10 @@ function renderStats() {
   addRow(box, t("st_best_exp"), stats.best.expedition || 0);
   addRow(box, t("st_exp_runs"), ex.runs);
   addRow(box, t("st_exp_wins"), ex.wins + (ex.bestWin ? " · " + fmtTime(ex.bestWin) : ""));
+  // [v2.1.0] livelli della Spedizione
+  addRow(box, t("st_exp_asc"), stats.expx.asc + "/" + EXP_ASC_MAX);
+  addRow(box, t("st_exp_x"), stats.expx.xWins + "/" + stats.expx.xRuns);
+  addRow(box, t("st_exp_xbest"), stats.expx.xBest);
   const done = ACH.filter((a) => stats.ach[a.id]).length;
   addRow(box, t("st_ach") + " " + done + "/" + ACH.length, undefined, "section");
   for (const a of ACH) {
@@ -133,10 +138,11 @@ function fillGameOver() {
   if (overTitle) overTitle.textContent = mode === "expedition" && exped.won ? t("exp_victory") : t("gameover");
   el.overMode.textContent =
     t("mode_" + mode) +
-    (mode === "daily" ? " · " + dailyKey : ""); // [v2.0.0] la vittoria è già nel titolo
+    (mode === "daily" ? " · " + dailyKey : "") + // [v2.0.0] la vittoria è già nel titolo
+    (mode === "expedition" ? " · " + expLevelName(exped.level) : ""); // [v2.1.0]
   el.finalScore.textContent = score;
   el.finalRecord.textContent =
-    mode === "daily" ? stats.daily[dailyKey] || 0 : stats.best[mode] || 0;
+    mode === "daily" ? stats.daily[dailyKey] || 0 : bestFor(mode); // [v2.1.0]
   el.newRecord.classList.toggle("hidden", !newRecord);
   const lines = [];
   if (mode === "expedition") expSummaryLines(lines); // [v2.0.0] esito, carte scelte, titoli

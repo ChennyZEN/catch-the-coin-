@@ -1344,3 +1344,54 @@ body.boss-corrupt #btn-pause {
   padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6);
   letter-spacing: 0.02em;
 }
+
+/* ---- v2.1.0 ---- */
+/* Schermata della Spedizione: corsa sospesa, livello e malus attivi */
+.exp-resume {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 1.5);
+  width: calc(var(--u) * 84);
+  max-width: 94%;
+  padding: calc(var(--u) * 2.5);
+  border: 1px solid var(--gold);
+  border-radius: calc(var(--u) * 2.5);
+}
+.exp-resume.hidden {
+  display: none;
+}
+#btn-exp-resume {
+  width: calc(var(--u) * 60);
+}
+.exp-resume p,
+.exp-level-info p {
+  margin: 0;
+  font-size: calc(var(--u) * 3.3);
+  line-height: 1.35;
+}
+.exp-level-name {
+  min-width: calc(var(--u) * 44);
+  font-size: calc(var(--u) * 5);
+  color: var(--gold);
+}
+.exp-stepper .btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+.exp-level-info {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.8);
+  max-width: 90%;
+  min-height: calc(var(--u) * 18);
+}
+.exp-level-info .exp-old {
+  opacity: 0.75;
+}
+body.hc .exp-level-info .exp-old {
+  opacity: 1;
+}
+#pause-note {
+  max-width: 85%;
+}

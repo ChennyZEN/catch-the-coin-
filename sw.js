@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "2.0.1";
+const VERSION = "2.1.0";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -14,8 +14,10 @@ const ASSETS = [
   "src/lang/de.js", // [v2.0.1] tedesco
   "src/lang/fr.js", // [v2.0.1] francese
   "src/core/state.js",
+  "src/core/validate.js", // [v2.1.0] controllo dei salvataggi
   "src/core/storage.js",
   "src/core/rng.js",
+  "src/game/rules.js", // [v2.1.0] regole pure
   "src/render/sprites.js",
   "src/audio/audio.js",
   "src/render/scenery.js",
@@ -25,6 +27,8 @@ const ASSETS = [
   "src/modes/practice.js",
   "src/ui/menu.js",
   "src/modes/expedition.js", // [v2.0.0] Spedizione
+  "src/modes/expedition-levels.js", // [v2.1.0] livelli
+  "src/modes/expedition-save.js", // [v2.1.0] ripresa della corsa
   "src/render/effects.js",
   "src/game/spawn.js",
   "src/ui/buttons.js",
