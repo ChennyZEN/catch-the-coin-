@@ -14,7 +14,7 @@ function onClick(id, action) {
 }
 onClick("btn-start", () => {
   if (settings.autoFullscreen && IS_TOUCH) enterFullscreen(); // [v1.8.0] solo dopo un tocco
-  startGame();
+  playSelected(); // [v2.1.0]
 });
 onClick("btn-fullscreen", toggleFullscreen); // [v1.8.0]
 onClick("btn-skins", () => goTo("skins"));
@@ -43,7 +43,17 @@ onClick("btn-biomefx", () => {
 onClick("btn-resume", togglePause);
 onClick("btn-pause-menu", () => (mode === "practice" ? finishPractice(true) : goToMenu())); // [v1.9.1]
 // [v2.0.0] Spedizione: abbandono dalla scelta (i bonus della corsa vanno persi, nessun record)
-onClick("btn-exp-quit", goToMenu);
+onClick("btn-exp-quit", () => {
+  clearRunSave(); // [v2.1.0]
+  goToMenu();
+});
+// [v2.1.0] salva ed esci (la corsa è già salvata), schermata della Spedizione
+onClick("btn-exp-save", goToMenu);
+onClick("btn-exp-resume", resumeRun);
+onClick("btn-exp-start", startGame);
+onClick("btn-exp-minus", () => chooseExpLevel(-1));
+onClick("btn-exp-plus", () => chooseExpLevel(1));
+onClick("btn-exp-back", goToMenu);
 // [v2.0.0] Allenamento del boss e mini-tutorial
 onClick("btn-pr-boss1", () => openBossTutorial(1));
 onClick("btn-pr-boss2", () => openBossTutorial(2));

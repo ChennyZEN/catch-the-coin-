@@ -36,7 +36,8 @@ const el = {
   social: $("screen-social"), // [v1.9.3]
   practice: $("screen-practice"), // [v1.9.1] Allenamento
   expChoice: $("screen-expchoice"), // [v2.0.0] scelta fra 3 carte della Spedizione
-  bossTut: $("screen-bosstut") // [v2.0.0] mini-tutorial del boss
+  bossTut: $("screen-bosstut"), // [v2.0.0] mini-tutorial del boss
+  expSetup: $("screen-expsetup") // [v2.1.0] livello della Spedizione e corsa sospesa
 };
 const modeBtns = document.querySelectorAll(".mode-btn");
 const langBtns = document.querySelectorAll(".lang-btn");

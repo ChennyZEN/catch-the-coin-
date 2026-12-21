@@ -76,19 +76,19 @@ function makeItem(x, kind) {
   return it;
 }
 function pickBatKind() {
-  if (stage >= CONFIG.fastFrom && rnd() < CONFIG.fastChance) return "fast";
-  if (stage >= CONFIG.zigFrom && rnd() < CONFIG.zigChance) return "zig";
+  if (curveStage() >= CONFIG.fastFrom && rnd() < CONFIG.fastChance) return "fast";
+  if (curveStage() >= CONFIG.zigFrom && rnd() < CONFIG.zigChance) return "zig";
   return "bat";
 }
 // Il timer di generazione continua a scorrere: niente raffica alla ripresa.
 // Le monete del percorso e i pipistrelli dell'ondata vengono creati da spawnWave.
 function randomSpawnAllowed() {
   if (!fairPlayMode()) return true;
-  if (wavePlan?.id === "checker" && stage + 1 < CONFIG.checkerFullStage) {
+  if (wavePlan?.id === "checker" && curveStage() + 1 < CONFIG.checkerFullStage) {
     // Nelle prime Scacchiere distingui la scia di monete fino all'ultima fila.
     return !wavePending && calmTimer <= CONFIG.calmTime;
   }
-  return !wavePending || stage + 1 >= CONFIG.fullPressureStage;
+  return !wavePending || curveStage() + 1 >= CONFIG.fullPressureStage;
 }
 function spawnItem() {
   if (!randomSpawnAllowed()) return;

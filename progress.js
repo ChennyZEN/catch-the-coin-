@@ -78,7 +78,7 @@ function goalLabel(g) {
 // [audit] attivo solo insieme a ?test, così i giocatori non vedono le missioni di altri giorni
 const PROGRESS_DAY =
   typeof TEST !== "undefined" && TEST
-    ? (location.search.match(/[?&]day=(\d{4}-\d{2}-\d{2})/) || [])[1]
+    ? (/^\d{4}-\d{2}-\d{2}$/.exec(urlParam("day") || "") || [])[0]
     : undefined;
 
 // ---- MISSIONI GIORNALIERE ----
@@ -174,7 +174,7 @@ function runXp() {
   let base = run.coins * c.xpCoin + run.gold * c.xpGoldBonus;
   if (mode === "zen") base *= c.zenMult;
   const stages = mode === "zen" ? 0 : stage * c.xpStage;
-  const win = mode === "expedition" && exped.won ? c.xpExpWin : 0; // [v2.0.0] vittoria sul Re
+  const win = mode === "expedition" && exped.won && !expSoft() ? c.xpExpWin : 0; // [v2.0.0] vittoria sul Re
   return Math.floor(base + stages + win + Math.floor(run.grazes / c.grazesPerXp));
 }
 

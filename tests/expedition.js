@@ -25,10 +25,11 @@ module.exports = function expeditionTests(check) {
     return h;
   };
 
-  /* 1. Stessa corsa (seme + scelte) = stesso risultato a 30, 60 e 144 Hz */
+  /* 1. Stessa corsa (seme + scelte) = stesso risultato a 30, 60 e 144 Hz.
+     [v2.1.0] seme 12 al posto di 11: con le carte corrette l'11 finisce prima del Re, e il test vuole anche lo scontro */
   {
     const { playExpedition } = require("../tools/balance/expedition.js");
-    const runs = [60, 30, 144].map((fps) => playExpedition({ skill: "esperto", seed: 11, fps, policy: "random" }));
+    const runs = [60, 30, 144].map((fps) => playExpedition({ skill: "esperto", seed: 12, fps, policy: "random" }));
     const same = runs.every((r) => r.trace === runs[0].trace && r.score === runs[0].score && r.seconds === runs[0].seconds && r.picks.join() === runs[0].picks.join());
     check("Spedizione: stessa corsa a 30/60/144 Hz (seme, carte, punti, durata)",
       same && runs.every((r) => !r.errors) && runs[0].reachedBoss,

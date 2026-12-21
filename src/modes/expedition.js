@@ -34,7 +34,8 @@ const EXP_CARD_BY_ID = {};
 EXP_CARDS.forEach((c) => (EXP_CARD_BY_ID[c.id] = c));
 // tetti finali, qualunque combinazione si scelga
 const EXP_LIMITS = {
-  speedMul: 1.6, // velocità del personaggio (poi vale comunque CONFIG.playerSpeedMax)
+  speedMul: 1.6, // moltiplicatore della velocità ([v2.1.0] applicato dopo CONFIG.playerSpeedMax)
+  batSpeedMul: 1.3, // [v2.1.0] caduta dei pipistrelli (patto dell'avidità + Ascensione)
   goldChance: 0.35, // probabilità di una moneta d'oro
   powerChance: 0.12, // probabilità di un power-up
   feverTime: 11, // s
@@ -58,8 +59,13 @@ function expSpeedMul() {
   if (!expOn()) return 1;
   return Math.min(EXP_LIMITS.speedMul, 1 + 0.1 * expCount("b_swift") + 0.25 * expCount("p_haste"));
 }
+// [v2.1.0] "15% più spesso" = intervallo diviso 1,15 (moltiplicarlo per 0,85 dava +17,6%)
 function expSpawnMul() {
-  return expCount("p_haste") ? 0.85 : 1;
+  return expCount("p_haste") ? 1 / 1.15 : 1;
+}
+// [v2.1.0] Ascensione 2: quota di pipistrelli tra gli oggetti che cadono
+function expBadMul() {
+  return expAsc(2) ? CONFIG.ascBats : 1;
 }
 function expGoldMul() {
   if (!expOn()) return 1;
@@ -70,16 +76,23 @@ function expGoldCap(g) {
 }
 function expPowerChance(base) {
   if (!expOn()) return base;
-  return Math.min(EXP_LIMITS.powerChance, base * (1 + 0.6 * expCount("b_luck")));
+  return Math.min(EXP_LIMITS.powerChance, base * (1 + 0.6 * expCount("b_luck")) * (expAsc(4) ? CONFIG.ascPower : 1));
 }
 function expNoShield() {
   return expCount("p_blood") > 0;
 }
 function expBatSpeedMul() {
-  return expCount("p_greed") ? 1.12 : 1;
+  const mul = (expCount("p_greed") ? 1.12 : 1) * (expAsc(1) ? CONFIG.ascBatSpeed : 1); // [v2.1.0]
+  return Math.min(EXP_LIMITS.batSpeedMul, mul);
 }
 function expScoreMul() {
   return expCount("p_greed") ? 1.5 : 1;
+}
+// [v2.1.0] punti di un evento (moneta, oro, sfioro) con il patto dell'avidità; i bonus finali restano a parte
+function expPoints(base) {
+  const r = scoreRule(base, expScoreMul(), exped.scoreCarry);
+  exped.scoreCarry = r.carry;
+  return r.points;
 }
 function expFeverChargeMul() {
   return expCount("p_shadow") ? 2 : 1;
@@ -116,8 +129,11 @@ function expCoinDmg(kind) {
   return base + expCount("p_blood");
 }
 // "Ultimo respiro": il primo colpo mortale della corsa non uccide (1,6 s di invulnerabilità)
+function expSecondWindReady() {
+  return expCount("r_second") > 0 && !exped.secondUsed;
+}
 function expSecondWind(cx, cy) {
-  if (!expCount("r_second") || exped.secondUsed) return false;
+  if (!expSecondWindReady()) return false;
   exped.secondUsed = true;
   invuln = 1.6;
   SFX.shieldBreak();
@@ -130,8 +146,9 @@ function expSecondWind(cx, cy) {
   return true;
 }
 // lo scudo di partenza del dono "Scudo di scorta" (il patto del sangue lo annulla)
+// [v2.1.0] e quello dell'Esploratore, che arriva a ogni stage
 function expGiveShield() {
-  if (expCount("b_shield") && !expNoShield()) {
+  if ((expCount("b_shield") || expSoft()) && !expNoShield()) {
     shield = true;
     hudWarned.shield = false;
   }
@@ -141,8 +158,10 @@ function expGiveShield() {
 function newExpSeed() {
   return Math.floor(Math.random() * 4294967296) >>> 0 || 1;
 }
-function resetExped(seed) {
-  exped.seed = seed >>> 0;
+// [v2.1.0] unico punto che azzera i dati temporanei della corsa (lo chiama resetGame, in ogni modalità)
+function clearExped() {
+  exped.seed = 0;
+  exped.level = 0;
   exped.sector = 0;
   exped.phase = "run";
   exped.clearT = 0;
@@ -152,16 +171,24 @@ function resetExped(seed) {
   exped.secondUsed = false;
   exped.won = false;
   exped.pendingStage = false;
+  exped.pendingBoss = false;
   exped.stageEvent = false;
+  exped.scoreCarry = 0;
+}
+function resetExped(seed, level) {
+  clearExped();
+  exped.seed = seed >>> 0;
+  exped.level = level;
   // ambienti dei settori: Grotta, poi Notte o Tempesta, poi Fuoco o Ghiaccio (dal seme)
   useRng(600000);
   exped.sectorTheme = [0, rnd() < 0.5 ? 1 : 2, rnd() < 0.5 ? 3 : 4];
 }
 // chiamata da startGame() dopo resetGame(): mode è già "expedition"
-function startExpedition(seed) {
-  resetExped(seed === undefined ? newExpSeed() : seed);
+function startExpedition(seed, level) {
+  resetExped(seed === undefined ? newExpSeed() : seed, level === undefined ? expLevelChosen() : level);
   resetBoss();
   theme = prevTheme = exped.sectorTheme[0];
+  if (expSoft()) expGiveShield(); // [v2.1.0]
   codexSeen("exped");
 }
 // tema dello stage in Spedizione: quello del settore (l'arena del boss è il tema 5)
@@ -187,7 +214,7 @@ function expStageEvent() {
 function expSectorClear() {
   exped.phase = "clear";
   exped.clearT = CONFIG.expClearTime;
-  if (mode === "expedition") stats.exped.sectors++;
+  if (!expSoft()) stats.exped.sectors++; // [v2.1.0] l'Esploratore ha le sue statistiche
   dissolveField();
   bannerText = t("exp_sector_clear");
   bannerTimer = CONFIG.expClearTime;
@@ -206,8 +233,13 @@ function dissolveField() {
 function expStartBoss() {
   exped.phase = "boss";
   exped.sector = CONFIG.expSectors;
-  stats.exped.bosses++;
   dissolveField();
+  saveRun("boss"); // [v2.1.0] chi chiude il gioco riparte da qui
+  expEnterArena();
+}
+function expEnterArena() {
+  if (!expSoft()) stats.exped.bosses++;
+  expGiveShield(); // [v2.1.0] "Scudo di scorta" lo prometteva anche contro il Re, ma non arrivava
   startBoss(1);
 }
 // passo della Spedizione (dopo la logica normale)
@@ -227,6 +259,10 @@ function expBlocksSpawn() {
 }
 // fine del conto alla rovescia dopo una scelta: parte il settore nuovo
 function expAfterCountdown() {
+  if (exped.pendingBoss) {
+    exped.pendingBoss = false; // [v2.1.0] corsa ripresa davanti al Re
+    return expEnterArena();
+  }
   if (!exped.pendingStage) return;
   exped.pendingStage = false;
   expGiveShield();
@@ -264,6 +300,7 @@ function openExpChoice() {
   clearMovement();
   state = "expchoice";
   codexSeen("pact");
+  saveRun("choice"); // [v2.1.0]
 }
 function chooseExpCard(index) {
   if (state !== "expchoice") return;
@@ -280,6 +317,7 @@ function chooseExpCard(index) {
   lastCount = 0;
   state = "countdown";
   applyMusicRate();
+  saveRun("sector"); // [v2.1.0]
 }
 
 // ---- FINE CORSA ----
@@ -292,12 +330,21 @@ let expLast = null; // riepilogo per la schermata finale
 function expFinish() {
   const e = stats.exped;
   const before = expTitleIds();
-  e.runs++;
-  if (exped.won) {
-    e.wins++;
-    const sec = Math.max(1, Math.round(runTime));
-    e.bestWin = e.bestWin ? Math.min(e.bestWin, sec) : sec;
-    e.pactWin = Math.max(e.pactWin, expPacts());
+  const soft = expSoft();
+  const ascBefore = expMaxLevel();
+  if (soft) {
+    // [v2.1.0] Esploratore: conteggi a parte, nessuna ricompensa del Re (skin, titoli, obiettivo, XP)
+    stats.expx.xRuns++;
+    if (exped.won) stats.expx.xWins++;
+  } else {
+    e.runs++;
+    if (exped.won) {
+      e.wins++;
+      const sec = Math.max(1, Math.round(runTime));
+      e.bestWin = e.bestWin ? Math.min(e.bestWin, sec) : sec;
+      e.pactWin = Math.max(e.pactWin, expPacts());
+      stats.expx.asc = Math.max(stats.expx.asc, exped.level); // [v2.1.0]
+    }
   }
   const after = expTitleIds();
   expLast = {
@@ -307,7 +354,9 @@ function expFinish() {
     hp: boss.max ? Math.ceil((boss.hp / boss.max) * 100) : 0,
     picks: exped.picks.slice(),
     time: Math.round(runTime),
-    firstWin: exped.won && e.wins === 1,
+    soft, // [v2.1.0]
+    ascUp: expMaxLevel() > ascBefore ? expMaxLevel() : 0, // [v2.1.0] livello di Ascensione appena sbloccato
+    firstWin: exped.won && !soft && e.wins === 1,
     titles: after.filter((id) => !before.includes(id))
   };
   if (expLast.firstWin) {
@@ -323,6 +372,8 @@ function expSummaryLines(lines) {
   else lines.push(t("exp_lost_sector").replace("{n}", Math.min(l.sector + 1, CONFIG.expSectors)));
   if (l.picks.length)
     lines.push(t("exp_picks") + ": " + l.picks.map((id) => t("card_" + id)).join(", "));
+  if (l.won && l.soft) lines.push(t("exp_x_won")); // [v2.1.0]
+  if (l.ascUp) lines.push(t("exp_asc_up").replace("{name}", expLevelName(l.ascUp)));
   for (const id of l.titles) lines.push(t("exp_new_title").replace("{name}", t("etitle_" + id)));
 }
 
@@ -330,7 +381,13 @@ function expSummaryLines(lines) {
 const EXP_TITLES = [
   { id: "regicide", test: (e) => e.wins >= 1 },
   { id: "pactbound", test: (e) => e.pactWin >= 2 },
-  { id: "kingbane", test: (e) => e.wins >= 5 }
+  { id: "kingbane", test: (e) => e.wins >= 5 },
+  // [v2.1.0] uno per livello di Ascensione vinto
+  { id: "asc1", test: () => stats.expx.asc >= 1 },
+  { id: "asc2", test: () => stats.expx.asc >= 2 },
+  { id: "asc3", test: () => stats.expx.asc >= 3 },
+  { id: "asc4", test: () => stats.expx.asc >= 4 },
+  { id: "asc5", test: () => stats.expx.asc >= 5 }
 ];
 function expTitleIds() {
   const e = stats.exped || defaultExped();

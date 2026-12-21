@@ -116,7 +116,7 @@ const practice = {
   bossWon: false, // [v2.0.0] il Re è stato sconfitto in questa sessione
   tutStep: 0 // [v2.0.0] scheda del mini-tutorial del boss
 };
-// [v2.0.0] Spedizione: stato della corsa (azzerato a ogni partita; niente viene salvato a metà)
+// [v2.0.0] Spedizione: stato della corsa (azzerato a ogni partita; tra un settore e l'altro se ne salva una copia, vedi expedition-save.js)
 const exped = {
   seed: 0, // seme della corsa (separato da Daily e Allenamento)
   sector: 0, // settore attuale (0, 1, 2); 3 = arena del boss
@@ -127,6 +127,9 @@ const exped = {
   choices: 0, // scelte fatte
   secondUsed: false, // "Ultimo respiro" già consumato
   won: false,
+  level: 0, // [v2.1.0] -1 Esploratore, 0 Normale, 1-5 Ascensione
+  scoreCarry: 0, // [v2.1.0] mezzo punto in sospeso del patto dell'avidità
+  pendingBoss: false, // [v2.1.0] corsa ripresa davanti al Re: lo scontro parte al VIA
   sectorTheme: [0, 1, 3] // ambiente di ogni settore (estratto dal seme all'avvio)
 };
 // [v2.0.0] Re dei Pipistrelli (anche nell'Allenamento del boss)

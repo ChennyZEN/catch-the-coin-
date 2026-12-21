@@ -52,10 +52,25 @@ window.addEventListener("resize", resizeCanvas);
 // ?debug  mostra hitbox e dati          ?test  stage corti, frenesia e vento rapidi
 // ?pattern=stairs  forza lo schema delle ondate (wall, stairs, arrow, snake, pincer, checker)
 // ?unlockall  sblocca le skin             ?pwa / ?nopwa  service worker
-const DEBUG = location.search.includes("debug");
-const TEST = location.search.includes("test");
-const UNLOCK_ALL = location.search.includes("unlockall");
-const FORCE_PATTERN = (location.search.match(/[?&]pattern=([a-z]+)/) || [])[1];
+// [v2.1.0] nome esatto del parametro: ?ref=latest o ?contest=1 non accendono più la modalità di prova.
+// Acceso con ?test, ?test=1 o ?test=true; spento con ?test=0 o qualunque altro valore.
+function urlParam(name) {
+  for (const part of String(location.search || "").replace(/^\?/, "").split("&")) {
+    const i = part.indexOf("=");
+    if ((i < 0 ? part : part.slice(0, i)) === name) return i < 0 ? "" : part.slice(i + 1);
+  }
+  return undefined;
+}
+function urlFlag(name) {
+  return ["", "1", "true"].includes(urlParam(name));
+}
+const DEBUG = urlFlag("debug");
+const TEST = urlFlag("test");
+const UNLOCK_ALL = urlFlag("unlockall");
+const FORCE_PATTERN = ["wall", "stairs", "arrow", "snake", "pincer", "checker"].find((p) => p === urlParam("pattern"));
+// [v2.1.0] sessione di prova: cambia regole o sblocchi, quindi legge i dati veri ma scrive altrove
+// (chiavi con il prefisso "ctcTest:"): record, obiettivi e Giornaliera del giocatore non cambiano.
+const SANDBOX = TEST || UNLOCK_ALL || !!FORCE_PATTERN;
 const REDUCED = !!(
   window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 );

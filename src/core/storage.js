@@ -2,6 +2,21 @@
    [v1.9.4] Modularizzazione: estratto da game.js senza modifiche. Script classico (non modulo ES):
    condivide le variabili globali con gli altri file e va caricato nell'ordine di index.html. */
 
+// ---- ACCESSO A localStorage ----
+// [v2.1.0] un solo punto di lettura e scrittura. Nelle sessioni di prova (SANDBOX, vedi canvas.js) si
+// scrive su chiavi separate; impostazioni e statistiche vere si leggono una volta come partenza.
+const SANDBOX_PREFIX = "ctcTest:";
+const SANDBOX_SEED = ["ctcSettings", "ctcStats", "highScore"];
+const saves = {
+  key: (k) => (SANDBOX ? SANDBOX_PREFIX + k : k),
+  get(k) {
+    const v = localStorage.getItem(saves.key(k));
+    return v === null && SANDBOX && SANDBOX_SEED.includes(k) ? localStorage.getItem(k) : v;
+  },
+  set: (k, v) => localStorage.setItem(saves.key(k), v),
+  remove: (k) => localStorage.removeItem(saves.key(k))
+};
+
 // ---- IMPOSTAZIONI E STATISTICHE (salvate nel browser) ----
 function detectLang() {
   // [v2.0.1] cinque lingue: la prima del browser che il gioco conosce, altrimenti inglese
@@ -32,11 +47,12 @@ const settings = {
   aids: true, // [v1.8.0] aiuti visivi: segnale a terra dei pipistrelli in arrivo
   dash: true, // [v1.9.2] Dash; [v1.9.4] ufficiale: acceso di default
   dashOfficial: true, // [v1.9.4] il valore di "dash" è stato scelto con il Dash ufficiale
-  bossFx: true // [v2.0.0] effetti del boss pieni (fulmini, corruzione); false = ridotti
+  bossFx: true, // [v2.0.0] effetti del boss pieni (fulmini, corruzione); false = ridotti
+  expLevel: 0 // [v2.1.0] livello della Spedizione: -1 Esploratore, 0 Normale, 1-5 Ascensione
 };
 let settingsRevision = null;
 try {
-  settingsRevision = localStorage.getItem("ctcSettings");
+  settingsRevision = saves.get("ctcSettings");
   const saved = JSON.parse(settingsRevision);
   if (saved) {
     if (typeof saved.music === "number") settings.music = Math.min(1, Math.max(0, saved.music));
@@ -63,6 +79,8 @@ try {
     // Da qui in poi la scelta del giocatore viene rispettata.
     if (typeof saved.dash === "boolean" && saved.dashOfficial === true) settings.dash = saved.dash;
     if (typeof saved.bossFx === "boolean") settings.bossFx = saved.bossFx; // [v2.0.0]
+    if (Number.isInteger(saved.expLevel) && saved.expLevel >= -1 && saved.expLevel <= 5)
+      settings.expLevel = saved.expLevel; // [v2.1.0] se è ancora bloccato vale l'ultimo sbloccato
   }
 } catch (e) {}
 soundOn = settings.sound;
@@ -71,12 +89,12 @@ mode = selectedMode;
 let lang = settings.lang;
 function saveSettings() {
   try {
-    if (reloadingSave || localStorage.getItem("ctcSettings") !== settingsRevision) {
+    if (reloadingSave || saves.get("ctcSettings") !== settingsRevision) {
       showSaveWarning("conflict");
       return;
     }
     const next = JSON.stringify(settings);
-    localStorage.setItem("ctcSettings", next);
+    saves.set("ctcSettings", next);
     settingsRevision = next;
   } catch (e) {
     showSaveWarning("storage");
@@ -113,7 +131,18 @@ function defaultStats() {
     missionLastDay: "",
     codex: {}, // [v1.7.2] schede del Codex scoperte (vedi welcome.js)
     // [v2.0.0] Spedizione: statistiche separate (il record è in best.expedition)
-    exped: defaultExped()
+    exped: defaultExped(),
+    expx: defaultExpx() // [v2.1.0] Esploratore e Ascensione
+  };
+}
+// [v2.1.0] livelli della Spedizione, separati da "exped": tornando alla 2.0.1 questi campi restano
+// nel salvataggio (la 2.0.1 conserva i campi che non conosce)
+function defaultExpx() {
+  return {
+    xRuns: 0, // corse da Esploratore finite
+    xWins: 0, // corse da Esploratore vinte (niente ricompense del Re)
+    xBest: 0, // record da Esploratore
+    asc: 0 // Ascensione più alta vinta (0 = nessuna)
   };
 }
 function defaultExped() {
@@ -127,12 +156,13 @@ function defaultExped() {
   };
 }
 // [v2.0.0] solo numeri validi: un salvataggio rovinato non blocca la Spedizione
+// [v2.1.0] stessa regola di tutti gli altri contatori (src/core/validate.js)
 function cleanExped(e) {
   const out = defaultExped();
-  if (!e || typeof e !== "object" || Array.isArray(e)) return out;
+  if (!isRecordObj(e)) return out;
   for (const k of Object.keys(out)) {
-    const v = Number(e[k]);
-    if (Number.isFinite(v) && v >= 0) out[k] = Math.floor(v);
+    const v = repairCount(e[k]);
+    if (v !== undefined) out[k] = v;
   }
   return out;
 }
@@ -151,12 +181,12 @@ function showSaveWarning(kind) {
   saveWarningTimer = setTimeout(() => box.classList.add("hidden"), 7000);
 }
 function checkSaveRevision() {
-  const current = localStorage.getItem("ctcStats") === statsRevision;
+  const current = saves.get("ctcStats") === statsRevision;
   if (!current) showSaveWarning("conflict");
   return current;
 }
 window.addEventListener("storage", (e) => {
-  if (e.key !== "ctcStats" && e.key !== null) return;
+  if (e.key !== saves.key("ctcStats") && e.key !== null) return;
   try {
     checkSaveRevision();
   } catch (err) {
@@ -165,7 +195,7 @@ window.addEventListener("storage", (e) => {
 });
 // [v1.7.0] caricamento con versione dello schema, copia di sicurezza e migrazione
 try {
-  statsRevision = localStorage.getItem("ctcStats");
+  statsRevision = saves.get("ctcStats");
   const raw = statsRevision;
   if (raw) {
     let s = null;
@@ -175,8 +205,8 @@ try {
     } catch (e) {
       s = null;
       try {
-        localStorage.setItem("ctcStatsCorrupt", raw);
-        s = JSON.parse(localStorage.getItem("ctcStatsPrevious"));
+        saves.set("ctcStatsCorrupt", raw);
+        s = JSON.parse(saves.get("ctcStatsPrevious"));
         if (!s || typeof s !== "object" || Array.isArray(s)) s = null;
       } catch (e2) {}
     }
@@ -184,32 +214,31 @@ try {
       const from = Number(s.schema) || 1;
       if (from < SCHEMA) {
         try {
-          if (!localStorage.getItem("ctcStatsBackup_v" + from))
-            localStorage.setItem("ctcStatsBackup_v" + from, raw);
+          if (!saves.get("ctcStatsBackup_v" + from))
+            saves.set("ctcStatsBackup_v" + from, raw);
         } catch (e) {}
       }
-      stats = Object.assign(defaultStats(), s);
-      stats.best = Object.assign({ classic: 0, time: 0, zen: 0, expedition: 0 }, s.best);
-      stats.exped = cleanExped(s.exped); // [v2.0.0]
-      stats.daily = s.daily || {};
-      stats.ach = s.ach || {};
-      stats.skinSeen = s.skinSeen || {};
-      // [v1.7.2] Codex: solo un oggetto valido (le schede dedotte le aggiunge welcome.js)
-      stats.codex =
-        s.codex && typeof s.codex === "object" && !Array.isArray(s.codex) ? s.codex : {};
-      // [v1.7.1] controlli sui dati nuovi e XP iniziali per chi giocava già
-      stats.history = Array.isArray(s.history) ? s.history.slice(0, 20) : [];
-      stats.xp = Math.max(0, Math.floor(Number(stats.xp) || 0));
+      // [v2.1.0] controllo campo per campo: un valore rovinato torna a quello della copia
+      // precedente (o al predefinito), il resto del profilo non cambia
+      let prev = null;
+      try {
+        prev = JSON.parse(saves.get("ctcStatsPrevious"));
+      } catch (e) {}
+      const fixed = repairStats(s, prev, defaultStats());
+      stats = fixed.stats;
+      if (fixed.repaired.length) {
+        if (DEBUG) console.warn("campi del salvataggio riparati:", fixed.repaired.join(", "));
+        try {
+          saves.set("ctcStatsCorrupt", raw); // il testo originale resta recuperabile
+        } catch (e) {}
+      }
+      // [v1.7.1] XP iniziali per chi giocava già
       if (from < 3)
-        stats.xp = Math.floor(
-          (Number(stats.coins) || 0) +
-            2 * (Number(stats.gold) || 0) +
-            (Number(stats.grazes) || 0) / 2
-        );
+        stats.xp = Math.floor(stats.coins + 2 * stats.gold + stats.grazes / 2);
       stats.schema = SCHEMA;
     }
   }
-  stats.best.classic = Math.max(stats.best.classic, Number(localStorage.getItem("highScore")) || 0);
+  stats.best.classic = Math.max(stats.best.classic, repairCount(saves.get("highScore")) || 0);
 } catch (e) {}
 SKINS.forEach((s) => {
   if (s.need > 0 && stats.coins >= s.need) stats.skinSeen[s.id] = true;
@@ -226,15 +255,16 @@ function saveStats() {
       if (statsRevision) {
         try {
           const previous = JSON.parse(statsRevision);
-          if (previous && typeof previous === "object" && !Array.isArray(previous))
-            localStorage.setItem("ctcStatsPrevious", statsRevision);
+          // [v2.1.0] una revisione con record rovinati non sostituisce l'ultima copia buona
+          if (isRecordObj(previous) && !recordErrors(previous).length)
+            saves.set("ctcStatsPrevious", statsRevision);
         } catch (err) {}
       }
       if (!checkSaveRevision()) return false;
-      localStorage.setItem("ctcStats", next);
+      saves.set("ctcStats", next);
       statsRevision = next;
     }
-    localStorage.setItem("highScore", stats.best.classic);
+    saves.set("highScore", stats.best.classic);
     return true;
   } catch (e) {
     showSaveWarning("storage");
@@ -254,6 +284,9 @@ function todayKey() {
   );
 }
 function bestFor(m) {
+  // [v2.1.0] l'Esploratore ha un record separato: in partita conta il livello della corsa, nel menu quello scelto
+  if (m === "expedition" && (mode === "expedition" && state !== "menu" && state !== "expsetup" ? exped.level : expLevelChosen()) < 0)
+    return stats.expx.xBest;
   return m === "daily" ? stats.daily[todayKey()] || 0 : stats.best[m] || 0;
 }
 // [v1.7.1] chiama una funzione di progress.js solo se il file è stato caricato

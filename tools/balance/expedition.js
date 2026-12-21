@@ -9,6 +9,8 @@
      node tools/balance/expedition.js                 report completo (stampa a schermo)
      node tools/balance/expedition.js --quick         poche corse
      node tools/balance/expedition.js --json <file>   salva anche i risultati grezzi
+   [v2.1.0] Livelli: Esploratore (-1), Normale (0), Ascensione 1-5. Confronto prima/dopo con gli
+   stessi semi: tools/balance/expedition-study.js.
    Non scrive nei report di bilanciamento storici. */
 "use strict";
 const fs = require("fs");
@@ -40,7 +42,7 @@ function diveHazards(h, fall) {
 }
 
 function playExpedition(opts) {
-  const { skill, seed, fps = 60, policy = "random", practiceBoss = 0, cap = CAP } = opts;
+  const { skill, seed, fps = 60, policy = "random", practiceBoss = 0, cap = CAP, level = 0 } = opts;
   const h = loadGame();
   const x = vmGet(h, `({
     get practiceWon(){return practice.bossWon},
@@ -105,12 +107,17 @@ function playExpedition(opts) {
   } else {
     h.selectMode("expedition");
     h.startGame();
-    x.startExpedition(seed >>> 0 || 1); // seme della corsa = seme della prova (riproducibile)
+    x.startExpedition(seed >>> 0 || 1, level); // seme della corsa = seme della prova (riproducibile)
   }
   const frameMs = 1000 / fps;
   let tm = 0, frames = 0, errors = 0, firstError = null;
   const picks = [];
-  const winsBefore = x.stats.exped.wins;
+  const offers = []; // [v2.1.0] carte proposte a ogni scelta
+  // [v2.1.0] le vittorie da Esploratore si contano a parte (stats.expx)
+  const winCount = () => x.stats.exped.wins + ((x.stats.expx && x.stats.expx.xWins) || 0);
+  const winsBefore = winCount();
+  const SPEED_CARDS = ["b_swift", "p_haste"];
+  const neutral = (offer) => Math.max(0, offer.findIndex((id) => !SPEED_CARDS.includes(id)));
   while (h.state !== "gameover" && !(practiceBoss && h.state === "practice") && h.runTime < cap) {
     if (h.state === "expchoice") {
       const offer = x.expOffer();
@@ -118,6 +125,13 @@ function playExpedition(opts) {
       if (policy === "random") i = Math.floor(rng() * offer.length);
       else if (policy === "pacts") i = Math.max(0, offer.findIndex((id) => x.EXP_CARD_BY_ID[id].type === "pact"));
       else if (policy === "first") i = 0;
+      else if (policy === "neutral") i = neutral(offer); // prima carta che non tocca la velocità
+      else if (policy.startsWith("card:")) {
+        // una carta precisa se c'è, altrimenti quella neutra
+        i = offer.indexOf(policy.slice(5));
+        if (i < 0) i = neutral(offer);
+      }
+      offers.push(offer);
       picks.push(offer[i]);
       x.chooseExpCard(i);
     }
@@ -133,17 +147,17 @@ function playExpedition(opts) {
   }
   const b = x.boss;
   return {
-    seed, skill, fps, policy, practiceBoss, tag: opts.tag || null,
+    seed, skill, fps, policy, level, practiceBoss, tag: opts.tag || null,
     seconds: +h.runTime.toFixed(2),
     capped: h.runTime >= cap,
     won: practiceBoss ? !!x.practiceWon : x.exped.won,
-    winsAdded: x.stats.exped.wins - winsBefore,
+    winsAdded: winCount() - winsBefore,
     sector: x.exped.sector + 1,
     reachedBoss: phaseAt.boss !== null,
     reachedP2: phaseAt.p2 !== null,
     bossAt: phaseAt.boss, p2At: phaseAt.p2,
     bossHp: b.max ? Math.ceil((b.hp / b.max) * 100) : null,
-    score: h.score, picks,
+    score: h.score, picks, offers,
     trace: trace.toString(16),
     death, errors, firstError
   };

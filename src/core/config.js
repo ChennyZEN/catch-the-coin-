@@ -171,7 +171,20 @@ const CONFIG = {
   bossSwarmTime: [3.4, 3.8], // durata dello sciame
   bossSwarmEvery: [0.42, 0.33], // un pipistrello ogni...
   bossCoinDmg: 1,
-  bossGoldDmg: 3
+  bossGoldDmg: 3,
+
+  // ---- [v2.1.0] livelli della Spedizione ----
+  // Esploratore: corsa più corta, curva al 60%, uno scudo a ogni stage, Re più debole che tiene
+  // in entrambe le fasi i tempi della fase 1. Senza le ricompense del Re.
+  expXStageSize: 18, // monete per stage
+  expXCurve: 0.6, // quanta curva di difficoltà arriva (1 = come il livello Normale)
+  expXBossHp: 80,
+  // Ascensione: ogni livello aggiunge un malus fisso a quelli dei livelli precedenti
+  ascBatSpeed: 1.15, // 1: i pipistrelli cadono più veloci
+  ascBats: 1.25, // 2: più pipistrelli tra gli oggetti (e quindi meno monete)
+  ascBossHp: 1.25, // 3: il Re è più resistente
+  ascPower: 0.5, // 4: power-up più rari
+  ascBossWarn: 0.85 // 5: gli avvisi del Re durano meno
 };
 if (TEST) {
   Object.assign(CONFIG, {

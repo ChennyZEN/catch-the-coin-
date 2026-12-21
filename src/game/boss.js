@@ -50,13 +50,21 @@ function resetBoss() {
   boss.glitchVis = 0; // [v2.0.0] lampo di corruzione dello schermo (solo grafica)
 }
 function bossPi(arr) {
-  return arr[boss.phase - 1];
+  return arr[expSoft() ? 0 : boss.phase - 1]; // [v2.1.0] Esploratore: tempi della fase 1 fino alla fine
+}
+// [v2.1.0] durata di un avviso (Ascensione 5: più breve)
+function bossWarnTime(arr) {
+  return bossPi(arr) * (expAsc(5) ? CONFIG.ascBossWarn : 1);
+}
+function bossMaxHp() {
+  if (expSoft()) return CONFIG.expXBossHp;
+  return Math.round(CONFIG.bossHp * (expAsc(3) ? CONFIG.ascBossHp : 1));
 }
 // avvia lo scontro (Spedizione dopo il 3° settore, oppure Allenamento del boss)
 function startBoss(phase) {
   resetBoss();
   boss.on = true;
-  boss.max = CONFIG.bossHp;
+  boss.max = bossMaxHp();
   boss.phase = phase === 2 ? 2 : 1;
   boss.hp = boss.phase === 2 ? Math.floor(boss.max * CONFIG.bossPhase2) : boss.max;
   boss.corrupt = boss.phase === 2 ? 1 : 0;
@@ -65,7 +73,8 @@ function startBoss(phase) {
   boss.y = -BOSS_H;
   boss.attacksLeft = bossPi(CONFIG.bossAttacksPerWindow);
   // mini-tutorial: sempre nell'Allenamento, nella Spedizione solo al primo incontro
-  boss.tutor = mode === "practice" || !(stats.codex && stats.codex.boss_king);
+  // [v2.1.0] e sempre da Esploratore
+  boss.tutor = mode === "practice" || expSoft() || !(stats.codex && stats.codex.boss_king);
   prevTheme = theme;
   theme = 5; // arena: il castello
   themeFade = 0;
@@ -215,28 +224,28 @@ function bossAttack() {
   if (a === "volley") {
     wavePlan = buildBossVolley();
     waveGap = wavePlan.path[0];
-    waveTimer = bossPi(CONFIG.bossWarn);
+    waveTimer = bossWarnTime(CONFIG.bossWarn);
     wavePending = true;
     boss.step = "volley";
     SFX.warning();
     bossHint("volley");
   } else if (a === "swarm") {
     boss.step = "warn";
-    boss.t = bossPi(CONFIG.bossWarn);
+    boss.t = bossWarnTime(CONFIG.bossWarn);
     SFX.warning();
     bossHint("swarm");
   } else {
-    boss.dives = boss.phase === 2 ? 2 : 1;
+    boss.dives = boss.phase === 2 && !expSoft() ? 2 : 1;
     bossDiveWarn();
   }
 }
 // raffica: uno schema delle ondate classiche con il suo percorso sicuro
 function buildBossVolley() {
   const pool =
-    boss.phase === 2
+    boss.phase === 2 && !expSoft()
       ? ["wall", "stairs", "arrow", "snake", "pincer", "checker"]
       : ["wall", "stairs", "arrow", "snake", "pincer"];
-  const tier = boss.phase === 2 ? 2 : 1;
+  const tier = expSoft() ? 0 : boss.phase === 2 ? 2 : 1; // [v2.1.0] Esploratore: file più distanziate
   let id = pool[Math.floor(rnd() * pool.length)];
   let built = PATTERNS[id].build(tier);
   const mirror = rnd() < 0.5;
@@ -266,7 +275,7 @@ function bossSwarmBat() {
 function bossDiveWarn() {
   boss.attack = "dive";
   boss.step = "warn";
-  boss.t = bossPi(CONFIG.bossDiveWarn);
+  boss.t = bossWarnTime(CONFIG.bossDiveWarn);
   const half = (BOSS_W * CONFIG.bossDiveHitbox) / 2;
   let x = player.x + player.w / 2;
   if (boss.dives === 1 && boss.phase === 2 && Math.abs(x - boss.diveX) < half) {
@@ -300,38 +309,7 @@ function bossDiveStep(dt) {
       return;
     }
   }
-  // collisione con il corpo del boss
-  if (playerHidden) return;
-  const pBox = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
-  if (overlaps(pBox, bossDiveBox())) bossHitPlayer();
-}
-// il corpo del boss colpisce: stesso ordine dei pipistrelli (scudo, invulnerabilità, Ultimo respiro)
-function bossHitPlayer() {
-  const cx = player.x + player.w / 2;
-  const cy = player.y + player.h / 2;
-  if (invuln > 0) return;
-  if (shield) {
-    shield = false;
-    run.shieldSaves++;
-    invuln = 1; // il corpo resta sopra di te per qualche passo: lo scudo vale per tutto il contatto
-    SFX.shieldBreak();
-    burst(cx, cy, "#4cc9f0", 20);
-    popup(cx, cy, t("shield") + "!", "#4cc9f0");
-    shake = 6;
-    hitStop = Math.max(hitStop, CONFIG.hitStopShield);
-    vibrate(80);
-    checkAch();
-    return;
-  }
-  if (expSecondWind(cx, cy)) return;
-  lives--;
-  boss.hits++;
-  SFX.hit();
-  burst(cx, cy, "#f72585", 18);
-  shake = 10;
-  flash = 0.8;
-  streak = 0;
-  if (lives <= 0) endRun("bat");
+  // [v2.1.0] il contatto con il corpo lo decide takeHits() in update.js, insieme ai pipistrelli
 }
 // ---- FINESTRA SICURA: piovono monete, ogni moneta raccolta ferisce il Re ----
 function bossWindow() {
@@ -385,6 +363,7 @@ function bossTransition() {
   boss.diving = 0;
   boss.diveY = 0;
   dissolveField();
+  if (expSoft()) expGiveShield(); // [v2.1.0]
   bannerText = t("boss_phase2");
   bannerTimer = CONFIG.bossTransition;
   shake = 14;
