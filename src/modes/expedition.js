@@ -23,12 +23,22 @@ const EXP_CARDS = [
   { id: "b_swift", type: "boon", max: 2 }, // velocità +10%
   { id: "b_strike", type: "boon", max: 1 }, // contro il Re l'oro toglie 2 punti in più
   { id: "b_luck", type: "boon", max: 2 }, // power-up +60%
+  // [v2.2.0] since: 2 = carte nuove (le offerte lasciate aperte con la v2.1.0 non le contengono)
+  { id: "b_combo", type: "boon", max: 1, since: 2 }, // Mano ferma: una moneta persa dimezza la combo, non la azzera
+  { id: "b_net", type: "boon", max: 2, since: 2 }, // Rete larga: monete e power-up si prendono da più lontano
+  { id: "b_eye", type: "boon", max: 1, since: 2 }, // Occhio di falco: tutti gli avvisi durano 0,3 s in più
+  { id: "b_spark", type: "boon", max: 1, since: 2 }, // Scintilla: settori e Re iniziano con mezza Frenesia
+  { id: "b_window", type: "boon", max: 1, since: 2 }, // Fiato corto: finestra sicura 0,8 s più lunga
   { id: "r_second", type: "rare", max: 1 }, // sopravvivi a un colpo (una volta)
+  { id: "r_midas", type: "rare", max: 1, since: 2 }, // Tocco d'oro: in Frenesia ogni moneta vale 5 punti
+  { id: "r_aegis", type: "rare", max: 1, since: 2 }, // Egida: lo scudo rotto torna dopo 20 s
   { id: "p_greed", type: "pact", max: 1 }, // +50% punti, ma i pipistrelli cadono il 12% più veloci
   { id: "p_blood", type: "pact", max: 1 }, // ogni moneta toglie 1 punto in più al Re, ma niente scudi
   { id: "p_shadow", type: "pact", max: 1 }, // Frenesia carica il doppio, ma è sempre buio
   { id: "p_haste", type: "pact", max: 1 }, // velocità +25%, ma gli oggetti arrivano il 15% più spesso
-  { id: "p_storm", type: "pact", max: 1 } // oro x2, ma il vento soffia in ogni settore
+  { id: "p_storm", type: "pact", max: 1 }, // oro x2, ma il vento soffia in ogni settore
+  // [v2.2.0] combo ogni 3 monete invece di 5, ma il doppio dei guizzi
+  { id: "p_pack", type: "pact", max: 1, since: 2 }
 ];
 const EXP_CARD_BY_ID = {};
 EXP_CARDS.forEach((c) => (EXP_CARD_BY_ID[c.id] = c));
@@ -76,7 +86,8 @@ function expGoldCap(g) {
 }
 function expPowerChance(base) {
   if (!expOn()) return base;
-  return Math.min(EXP_LIMITS.powerChance, base * (1 + 0.6 * expCount("b_luck")) * (expAsc(4) ? CONFIG.ascPower : 1));
+  // [v2.2.0] prima il tetto, poi il malus dell'Ascensione 4: con due "Fortuna" resta davvero la metà
+  return Math.min(EXP_LIMITS.powerChance, base * (1 + 0.6 * expCount("b_luck"))) * (expAsc(4) ? CONFIG.ascPower : 1);
 }
 function expNoShield() {
   return expCount("p_blood") > 0;
@@ -128,6 +139,41 @@ function expCoinDmg(kind) {
   const base = kind === "gold" ? CONFIG.bossGoldDmg + 2 * expCount("b_strike") : CONFIG.bossCoinDmg;
   return base + expCount("p_blood");
 }
+// ---- [v2.2.0] carte nuove e guizzi ----
+function expMissStreak(n) {
+  return expCount("b_combo") ? Math.floor(n / 2) : 0;
+}
+function expNetPx() {
+  return CONFIG.expNetPx * expCount("b_net");
+}
+function expWarnAdd() {
+  return expCount("b_eye") ? CONFIG.expWarnAdd : 0;
+}
+function expWindowAdd() {
+  return expCount("b_window") ? CONFIG.expWindowAdd : 0;
+}
+// quota di guizzi tra i pipistrelli in arrivo (mai nello sciame del Re: i suoi attacchi restano quelli)
+function expHopChance() {
+  if (!expOn() || boss.on || exped.sector < CONFIG.hopFromSector) return 0;
+  return (expSoft() ? CONFIG.expXHopChance : CONFIG.hopChance) * (expCount("p_pack") ? 2 : 1);
+}
+// "Scintilla": all'inizio di un settore e davanti al Re
+function expStartBonus() {
+  if (expCount("b_spark") && !feverActive()) feverMeter = Math.max(feverMeter, 0.5);
+}
+// "Egida": uno scudo speso torna da solo, se il patto del sangue non lo vieta
+function expAegisBreak() {
+  if (expCount("r_aegis") && !expNoShield()) exped.aegisT = CONFIG.expAegisTime;
+}
+function expAegisStep(dt) {
+  if (exped.aegisT <= 0) return;
+  exped.aegisT = expNoShield() ? 0 : Math.max(0, exped.aegisT - dt);
+  if (exped.aegisT > 0 || shield || expNoShield()) return;
+  shield = true;
+  hudWarned.shield = false;
+  SFX.power();
+  popup(player.x + player.w / 2, player.y - 10, t("shield"), "#4cc9f0");
+}
 // "Ultimo respiro": il primo colpo mortale della corsa non uccide (1,6 s di invulnerabilità)
 function expSecondWindReady() {
   return expCount("r_second") > 0 && !exped.secondUsed;
@@ -168,12 +214,14 @@ function clearExped() {
   exped.picks = [];
   exped.offer = [];
   exped.choices = 0;
+  exped.offerV = EXP_OFFER_V;
   exped.secondUsed = false;
   exped.won = false;
   exped.pendingStage = false;
   exped.pendingBoss = false;
   exped.stageEvent = false;
   exped.scoreCarry = 0;
+  exped.aegisT = 0;
 }
 function resetExped(seed, level) {
   clearExped();
@@ -209,6 +257,7 @@ function expStageReached() {
 function expStageEvent() {
   const per = CONFIG.expStagesPerSector;
   if (stage >= per * CONFIG.expSectors) return expStartBoss();
+  if (exped.sector === CONFIG.guardSector) return expStartGuard(); // [v2.2.0] prima della scelta c'è la Sentinella
   return expSectorClear();
 }
 function expSectorClear() {
@@ -239,11 +288,13 @@ function expStartBoss() {
 }
 function expEnterArena() {
   if (!expSoft()) stats.exped.bosses++;
+  expStartBonus(); // [v2.2.0]
   expGiveShield(); // [v2.1.0] "Scudo di scorta" lo prometteva anche contro il Re, ma non arrivava
   startBoss(1);
 }
 // passo della Spedizione (dopo la logica normale)
 function expUpdate(dt) {
+  expAegisStep(dt); // [v2.2.0]
   if (exped.stageEvent) {
     exped.stageEvent = false;
     return expStageEvent();
@@ -265,6 +316,7 @@ function expAfterCountdown() {
   }
   if (!exped.pendingStage) return;
   exped.pendingStage = false;
+  expStartBonus(); // [v2.2.0]
   expGiveShield();
   startStage();
 }
@@ -272,11 +324,14 @@ function expAfterCountdown() {
 // ---- SCELTA FRA 3 CARTE ----
 function expAvailable(c) {
   if (expCount(c.id) >= c.max) return false;
-  if (c.id === "b_shield" && expNoShield()) return false; // inutile con il patto del sangue
+  if ((c.id === "b_shield" || c.id === "r_aegis") && expNoShield()) return false; // inutile con il patto del sangue
   return true;
 }
 // le 3 carte vengono dal seme della corsa: stesso seme e stesse scelte = stesse offerte
-function buildExpOffer() {
+// [v2.2.0] versione delle regole dell'offerta, salvata con la corsa sospesa: chi aveva lasciato una
+// scelta aperta con la v2.1.0 (senza questo numero) ritrova le stesse 3 carte che stava guardando
+const EXP_OFFER_V = 2;
+function buildExpOffer(legacy = exped.offerV < 2) {
   useRng(500000 + exped.choices);
   const pick = (list) => {
     if (!list.length) return null;
@@ -284,14 +339,23 @@ function buildExpOffer() {
     list.splice(list.indexOf(c), 1);
     return c;
   };
-  const boons = EXP_CARDS.filter((c) => c.type === "boon" && expAvailable(c));
-  const rares = EXP_CARDS.filter((c) => c.type === "rare" && expAvailable(c));
-  const pacts = EXP_CARDS.filter((c) => c.type === "pact" && expAvailable(c));
+  const cards = legacy ? EXP_CARDS.filter((c) => !c.since) : EXP_CARDS;
+  const boons = cards.filter((c) => c.type === "boon" && expAvailable(c));
+  const rares = cards.filter((c) => c.type === "rare" && expAvailable(c));
+  const pacts = cards.filter((c) => c.type === "pact" && expAvailable(c));
   const offer = [];
   const rareRoll = rnd();
-  offer.push(rareRoll < 0.2 && rares.length ? pick(rares) : pick(boons));
+  // [v2.2.0] dopo la Sentinella il primo posto è sempre un dono raro
+  const rareChance = !legacy && exped.sector === CONFIG.guardSector ? 1 : 0.2;
+  offer.push(rareRoll < rareChance && rares.length ? pick(rares) : pick(boons));
   offer.push(pick(boons));
   offer.push(pick(pacts) || pick(boons));
+  // [v2.2.0] l'Esploratore ha già uno scudo a ogni stage: al posto di "Scudo di scorta" un altro dono.
+  // Le altre due carte e il loro posto non cambiano.
+  if (expSoft() && !legacy) {
+    const i = offer.findIndex((c) => c && c.id === "b_shield");
+    if (i >= 0) offer[i] = pick(boons);
+  }
   return offer.filter(Boolean).map((c) => c.id);
 }
 function openExpChoice() {
@@ -309,7 +373,9 @@ function chooseExpCard(index) {
   exped.picks.push(id);
   exped.choices++;
   exped.offer = [];
+  exped.offerV = EXP_OFFER_V; // la prossima scelta segue le regole attuali
   if (id === "p_blood") shield = false; // il patto toglie anche lo scudo che hai addosso
+  if (id === "r_aegis") shield = true; // [v2.2.0] l'Egida si prende già pronta
   exped.sector++;
   exped.phase = "run";
   exped.pendingStage = true; // il settore parte al VIA
@@ -351,6 +417,7 @@ function expFinish() {
     won: exped.won,
     sector: exped.sector,
     boss: exped.phase === "boss",
+    guard: exped.phase === "guard", // [v2.2.0]
     hp: boss.max ? Math.ceil((boss.hp / boss.max) * 100) : 0,
     picks: exped.picks.slice(),
     time: Math.round(runTime),
@@ -369,6 +436,7 @@ function expSummaryLines(lines) {
   if (!l) return;
   if (l.won) lines.push(t("exp_won").replace("{s}", fmtTime(l.time)));
   else if (l.boss) lines.push(t("exp_lost_boss").replace("{p}", l.hp));
+  else if (l.guard) lines.push(t("exp_lost_guard").replace("{p}", l.hp)); // [v2.2.0]
   else lines.push(t("exp_lost_sector").replace("{n}", Math.min(l.sector + 1, CONFIG.expSectors)));
   if (l.picks.length)
     lines.push(t("exp_picks") + ": " + l.picks.map((id) => t("card_" + id)).join(", "));

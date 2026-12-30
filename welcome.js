@@ -38,7 +38,9 @@ const CODEX = [
   { id: "biome_4", group: "biomes" }, // [v1.9.2] Ghiaccio
   // [v2.0.0] Spedizione e Re dei Pipistrelli (si sbloccano solo giocando la Spedizione)
   { id: "exped", group: "exped" },
+  { id: "hop", group: "exped", hint: true }, // [v2.2.0] guizzo
   { id: "pact", group: "exped" },
+  { id: "guard", group: "exped" }, // [v2.2.0] la Sentinella
   { id: "boss_king", group: "exped" },
   { id: "boss_corrupt", group: "exped" }
 ];
@@ -148,7 +150,11 @@ function drawCodexIcon(canvasEl, id, unlocked) {
     }
     const w = id === "gold" ? s * 0.7 : s * 0.55;
     drawImg(c, IMG.coin, m - w / 2, m - w / 2, w, w, "#ffd60a");
-  } else if (id === "bat" || id === "zig" || id === "fast") {
+  } else if (id === "guard") {
+    c.fillStyle = "#101a33"; // [v2.2.0]
+    c.fillRect(s * 0.04, s * 0.04, s * 0.92, s * 0.92);
+    drawImg(c, IMG_GUARD, s * 0.1, s * 0.14, s * 0.8, s * 0.73, "#96a4be");
+  } else if (id === "bat" || id === "zig" || id === "fast" || id === "hop") {
     if (id !== "bat") {
       c.strokeStyle = batTint(id);
       c.lineWidth = 3;
@@ -156,7 +162,7 @@ function drawCodexIcon(canvasEl, id, unlocked) {
       c.arc(m, m, s * 0.44, 0, Math.PI * 2);
       c.stroke();
     }
-    drawImg(c, IMG.bat, s * 0.2, s * 0.2, s * 0.6, s * 0.6, "#f72585");
+    drawImg(c, id === "hop" ? IMG.darter : IMG.bat, s * 0.2, s * 0.2, s * 0.6, s * 0.6, "#f72585");
   } else if (id === "shield" || id === "magnet" || id === "slow") {
     c.fillStyle = "rgba(16, 0, 43, 0.85)";
     c.beginPath();
@@ -486,9 +492,15 @@ Object.assign(I18N.en, {
   cxg_exped: "Expedition", // [v2.0.0]
   cx_locked_exped: "Not discovered yet: play the Expedition.",
   cx_exped: "Expedition",
-  cxd_exped: "3 sectors of 3 stages each, a card after the first two, then the Bat King. Own seed and records, no Dash.",
+  cxd_exped: "3 sectors of 3 stages each, a card after the first two, the Sentinel at the end of the second, then the Bat King. Own seed and records, no Dash.",
   cx_pact: "Gifts and pacts",
   cxd_pact: "Gifts help you for the whole run. Pacts are stronger but bring a curse. Each card has a limit.",
+  // [v2.2.0]
+  cx_hop: "Darter",
+  cxd_hop: "Falls in one lane, then jumps to the marked one halfway down. Only in the Expedition, from sector 2.",
+  cx_guard: "The Sentinel",
+  cxd_guard: "It guards the end of sector 2. Beat it and the next choice always has a rare gift.",
+  hint_hop: "Darter: it jumps to the dashed circle",
   cx_boss_king: "The Bat King",
   cxd_boss_king: "Black, crowned, wrapped in a dark aura. Catch coins to hurt him; every attack is announced.",
   cx_boss_corrupt: "Corruption",
@@ -589,9 +601,15 @@ Object.assign(I18N.it, {
   cxg_exped: "Spedizione", // [v2.0.0]
   cx_locked_exped: "Non ancora scoperta: gioca la Spedizione.",
   cx_exped: "Spedizione",
-  cxd_exped: "3 settori da 3 stage, una carta dopo i primi due, poi il Re dei Pipistrelli. Seme e record propri, niente Dash.",
+  cxd_exped: "3 settori da 3 stage, una carta dopo i primi due, la Sentinella alla fine del secondo, poi il Re dei Pipistrelli. Seme e record propri, niente Dash.",
   cx_pact: "Doni e patti",
   cxd_pact: "I doni ti aiutano per tutta la corsa. I patti sono più forti ma portano una maledizione. Ogni carta ha un limite.",
+  // [v2.2.0]
+  cx_hop: "Guizzo",
+  cxd_hop: "Scende in una corsia, poi a metà strada salta in quella segnata. Solo in Spedizione, dal settore 2.",
+  cx_guard: "La Sentinella",
+  cxd_guard: "Difende la fine del settore 2. Se la batti, la scelta che segue ha sempre un dono raro.",
+  hint_hop: "Guizzo: salta nel cerchio tratteggiato",
   cx_boss_king: "Il Re dei Pipistrelli",
   cxd_boss_king: "Nero, incoronato, avvolto da un'aura oscura. Raccogli monete per ferirlo; ogni attacco viene annunciato.",
   cx_boss_corrupt: "La corruzione",

@@ -202,6 +202,7 @@ function startStage() {
     waveGap = wavePlan.path[0];
   }
   waveTimer = fairPlayMode() && curveStage() < 5 ? CONFIG.waveWarningEarly : CONFIG.waveWarning;
+  waveTimer += expWarnAdd(); // [v2.2.0] "Occhio di falco" (0 di norma)
   wavePending = true;
   bannerText = t("stage") + " " + (stage + 1);
   // [v2.0.0] in Spedizione il primo stage di un settore annuncia il settore

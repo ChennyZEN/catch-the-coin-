@@ -26,8 +26,8 @@ const secs = (v) => (v === null ? "-" : v.toFixed(0) + " s");
 
 function profileTable(rows) {
   const out = [
-    "| profilo | partenze | morti sett. 1 | morti sett. 2 | morti sett. 3 | arrivi al Re | fase 2 | vittorie / partenze | vittorie / arrivi al Re | durata vittorie (mediana) | scontro vinto (mediana) | blocchi |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|"
+    "| profilo | partenze | morti sett. 1 | morti sett. 2 | Sentinella: battuta / incontrata (durata) | morti sett. 3 | arrivi al Re | fase 2 | vittorie / partenze | vittorie / arrivi al Re | durata vittorie (mediana) | scontro vinto (mediana) | blocchi |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
   ];
   for (const skill of SKILLS) {
     const r = rows.filter((x) => x.skill === skill && x.tag === "seeds");
@@ -35,8 +35,11 @@ function profileTable(rows) {
     const wins = r.filter((x) => x.won);
     const at = (w) => r.filter((x) => x.death && x.death.where === w).length;
     const boss = r.filter((x) => x.reachedBoss).length;
+    // [v2.2.0] i file precedenti non hanno questi dati
+    const met = r.filter((x) => x.guardAt != null);
+    const beat = met.filter((x) => x.guardEnd != null);
     out.push(
-      `| ${skill} | ${r.length} | ${at("sector1")} | ${at("sector2")} | ${at("sector3")} | ${frac(boss, r.length)} | ` +
+      `| ${skill} | ${r.length} | ${at("sector1")} | ${at("sector2")} | ${met.length ? frac(beat.length, met.length) + ", " + secs(median(beat.map((x) => x.guardEnd - x.guardAt))) : "-"} | ${at("sector3")} | ${frac(boss, r.length)} | ` +
         `${frac(r.filter((x) => x.reachedP2).length, r.length)} | ${frac(wins.length, r.length)} | ${frac(wins.length, boss)} | ` +
         `${secs(median(wins.map((x) => x.seconds)))} | ${secs(median(wins.map((x) => x.seconds - x.bossAt)))} | ` +
         `${r.filter((x) => x.capped || x.errors || x.crashed).length} |`

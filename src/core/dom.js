@@ -56,6 +56,9 @@ const SKINS = [
   { id: "neon", file: "Assets/player_neon.png", need: 2000 }, // [v1.9.2] skin finale al neon
   // [v1.9.3] Rainbow: una striscia di 7 fotogrammi, uno per colore della palette (vedi RAINBOW)
   { id: "rainbow", file: "Assets/player_rainbow.png", need: 3000, frames: 7 },
+  // [v2.2.0] Void Eclipse: striscia di 4 fotogrammi (riposo, carica, picco, dissolvenza), 0,24 s ciascuno.
+  // Solo estetica: nessun alone, nessun vantaggio.
+  { id: "void_eclipse", file: "Assets/player_void_eclipse.png", need: 4000, frames: 4, frameSec: 0.24 },
   // [v2.0.0] skin del Re: si sblocca sconfiggendo il Re dei Pipistrelli (non con le monete).
   // Lo sprite è alto 28 px invece di 21: le 7 righe in più (la corona) stanno sopra la testa.
   { id: "king", file: "Assets/player_king.png", need: 0, boss: true, extraTop: 7 }

@@ -18,14 +18,24 @@ Open the project folder in VS Code and launch `index.html` with the Live Server 
 ## Balance bot
 `npm run balance` lets a robot player play about 880 simulated runs with four skill profiles and writes a report to `balance-reports/` (about 5-10 minutes). `npm run balance:quick` is a shorter version. `node tools/balance/expedition.js` does the same for the Expedition and the boss fight (wins, run and boss length, card choices, same result at 30/60/144 Hz). A report is made before every release and compared with the previous version.
 
-## Code structure (v1.9.4, v2.0.0, v2.1.0)
+## Code structure (v1.9.4, v2.0.0, v2.1.0, v2.2.0)
 The game is split into small plain JavaScript files in `src/` (core, render, audio, game, modes, ui, input), loaded by `index.html` in a fixed order; `game.js` keeps only the game loop and the start-up. Since v2.0.0 the Expedition lives in `src/modes/expedition.js` and the boss in `src/game/boss.js` (rules) and `src/render/boss.js` (drawing). `node tools/trace.js --compare <folder>` plays fixed-seed runs on two copies of the game and tells whether they behave exactly the same (state, drawing and saves, frame by frame).
 
 Since v2.1.0 the rules that can be tested on their own (speed, hits, points, record checks) are pure functions in `src/game/rules.js` and `src/core/validate.js`; `src/modes/expedition-levels.js` holds the Expedition levels and `src/modes/expedition-save.js` the saved run. `node tools/balance/expedition-study.js` compares the Expedition before and after a change on the same seeds, split by player profile and sector.
 
+Since v2.2.0 `src/game/guard.js` holds the rules of the Sentinel, the mini-boss of the Expedition: it reuses the fight loop of `src/game/boss.js` with `boss.kind = "guard"`.
+
 Test switches in the address (`?test`, `?debug`, `?unlockall`, `?pattern=`) work only with an exact name, and an empty value, `1` or `true` (`?pattern=` takes a wave name). Sessions that change the rules or the unlocks keep their saves apart from the real ones.
 
 ## Version history 
+### v2.2.0
+- **Darters**, a new enemy of the Expedition: from sector 2 on, some bats jump to another lane halfway down. A dashed circle and an arrow show where
+- **The Sentinel**, a mini-boss at the end of sector 2: dodge its waves and its darters, then chase it while it is exhausted. The card choice after it always has a rare gift
+- Eight new cards: 5 boons, 2 rare gifts and 1 pact
+- New skin **Void Eclipse**, unlocked at 4000 total coins
+- Fairer Expedition: fast bats keep their full warning with Ascension and Pact of Greed, Explorer no longer offers a shield you already have, and Ascension IV really halves the power-ups
+- [Patch notes](release-notes/v2.2.0.md)
+
 ### v2.1.0
 - **Resume an Expedition**: the run saves itself at every card choice and before the King. Close the game and pick it up later
 - **Explorer**, a gentler Expedition level for new players, without the King's rewards

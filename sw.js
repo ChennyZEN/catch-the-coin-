@@ -1,5 +1,5 @@
 /* Catch the Coin - service worker (PWA) */
-const VERSION = "2.1.0";
+const VERSION = "2.2.0";
 const CACHE = "catch-the-coin-" + VERSION;
 
 const ASSETS = [
@@ -36,6 +36,7 @@ const ASSETS = [
   "src/input/input.js",
   "src/game/dash.js",
   "src/game/boss.js", // [v2.0.0] Re dei Pipistrelli
+  "src/game/guard.js", // [v2.2.0] la Sentinella
   "src/game/update.js",
   "src/render/items.js",
   "src/render/hud.js",
@@ -51,8 +52,11 @@ const ASSETS = [
   "Assets/player_pink.png",
   "Assets/player_neon.png", // [v1.9.2]
   "Assets/player_rainbow.png", // [v1.9.3]
+  "Assets/player_void_eclipse.png", // [v2.2.0]
   "Assets/player_king.png", // [v2.0.0] skin del Re
   "Assets/boss_king.png", // [v2.0.0] Re dei Pipistrelli
+  "Assets/boss_sentinel.png", // [v2.2.0] la Sentinella
+  "Assets/bat_darter.png", // [v2.2.0] guizzo
   "Assets/coin.png",
   "Assets/bat.png",
   "Assets/music_menu.mp3",

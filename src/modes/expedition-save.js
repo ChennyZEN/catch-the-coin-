@@ -20,6 +20,7 @@ function captureRun(phase) {
   for (const k of RUN_COUNTS) counts[k] = run[k];
   return {
     v: RUN_SAVE_V,
+    offerV: exped.offerV, // [v2.2.0] regole dell'offerta (manca nelle corse salvate dalla v2.1.0)
     phase, // choice | sector | boss
     seed: exped.seed,
     level: exped.level,
@@ -27,6 +28,7 @@ function captureRun(phase) {
     picks: exped.picks.slice(),
     secondUsed: exped.secondUsed,
     carry: exped.scoreCarry,
+    aegis: exped.aegisT, // [v2.2.0]
     score,
     coins: coinsCaught,
     stage,
@@ -49,6 +51,7 @@ function validRunSave(o, rules) {
   const num = (v, min, max) => typeof v === "number" && v >= min && v <= max;
   const nums = (a, limits) => Array.isArray(a) && a.length === limits.length && limits.every(([lo, hi], i) => num(a[i], lo, hi));
   if (!isCount(o.seed) || o.seed < 1 || o.seed > 4294967295) return false;
+  if (o.offerV !== undefined && o.offerV !== 1 && o.offerV !== 2) return false; // [v2.2.0]
   if (!Number.isInteger(o.level) || o.level < -1 || o.level > EXP_ASC_MAX) return false;
   // settore, scelte e monete devono corrispondere al punto in cui si salva
   const S = rules.sectors;
@@ -69,6 +72,7 @@ function validRunSave(o, rules) {
   if (!isRecordObj(o.run) || !RUN_COUNTS.every((k) => isCount(o.run[k]))) return false;
   if (![o.score, o.perfect, o.streak].every(isCount) || !isDuration(o.time)) return false;
   if (typeof o.shield !== "boolean" || typeof o.secondUsed !== "boolean") return false;
+  if (o.aegis !== undefined && !num(o.aegis, 0, 60)) return false; // [v2.2.0]
   if (!num(o.carry, 0, 1) || !num(o.x, 0, FIELD_W)) return false;
   if (!nums(o.fever, [[0, 1], [0, 60]]) || !nums(o.bonus, [[0, 60], [0, 60], [0, 1], [0, 10]])) return false;
   if (!nums(o.graze, [[0, 1e6], [0, 60]]) || !nums(o.spawn, [[0, 1e6], [0, 60]])) return false;
@@ -115,6 +119,7 @@ function resumeRun() {
   exped.choices = o.picks.length;
   exped.secondUsed = o.secondUsed;
   exped.scoreCarry = o.carry;
+  exped.aegisT = o.aegis || 0; // [v2.2.0]
   score = displayScore = o.score;
   coinsCaught = o.coins;
   stage = o.stage;
@@ -135,6 +140,7 @@ function resumeRun() {
   applyMusicRate();
   if (o.phase === "choice") {
     exped.phase = "choice";
+    exped.offerV = o.offerV || 1; // [v2.2.0]
     exped.offer = buildExpOffer(); // dal seme: le stesse 3 carte
     state = "expchoice";
     return true;

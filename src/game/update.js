@@ -108,6 +108,7 @@ function takeHits(pBox, itemBox) {
 function hitEffects(result, cx, cy, fromBody) {
   if (result === "shield") {
     run.shieldSaves++;
+    expAegisBreak(); // [v2.2.0] "Egida"
     if (fromBody) invuln = 1; // il Re resta addosso per qualche passo: lo scudo vale per tutto il contatto
     SFX.shieldBreak();
     burst(cx, cy, "#4cc9f0", 20);
@@ -250,6 +251,7 @@ function update(dt) {
       codexSeen(it.kind);
     }
     it.y += fall * it.speedMul * dt;
+    if (it.kind === "hop") it.x = hopX(it.baseX, it.hopTo, it.y); // [v2.2.0]
     if (it.kind === "zig") it.x = it.baseX + Math.sin(it.age * 3.2 + it.phase) * it.amp;
     if (magnetOn && (it.kind === "coin" || it.kind === "gold")) {
       const dx = pcx - (it.x + it.size / 2);
@@ -264,7 +266,14 @@ function update(dt) {
 
   const pBox = box(player.x, player.y, player.w, player.h, CONFIG.playerHitbox);
   const batScale = batHitboxNow(); // [v2.1.0] letta una volta: non cambia a metà del passo
-  const itemBox = (it) => box(it.x, it.y, it.size, it.size, it.bad ? batScale : CONFIG.coinHitbox);
+  const net = expNetPx(); // [v2.2.0] "Rete larga": gli oggetti buoni si prendono da più lontano, ai lati
+  const itemBox = (it) => {
+    if (it.bad) return box(it.x, it.y, it.size, it.size, batScale);
+    const b = box(it.x, it.y, it.size, it.size, CONFIG.coinHitbox);
+    b.x -= net;
+    b.w += net * 2;
+    return b;
+  };
   if (takeHits(pBox, itemBox)) return endRun("bat"); // [v2.1.0] colpo fatale: il resto del passo non conta
   items = items.filter((it) => {
     if (it.delay > 0) return true;
@@ -288,9 +297,9 @@ function update(dt) {
         }
         run.bestStreak = Math.max(run.bestStreak, streak); // [v1.7.1]
         codexSeen(it.kind); // [v1.7.2] moneta o moneta d'oro
-        if (streak === CONFIG.comboStep) codexSeen("combo");
+        if (streak === comboStepNow()) codexSeen("combo");
         // [v2.1.0] patto dell'avidità: +50% esatto, il mezzo punto passa alla raccolta successiva
-        const value = expPoints((it.kind === "gold" ? CONFIG.goldValue : 1) * scoreMult());
+        const value = expPoints(coinPoints(it.kind) * scoreMult());
         score += value;
         player.pop = it.kind === "gold" ? 1.3 : 1;
         if (it.kind === "gold") {
@@ -343,7 +352,7 @@ function update(dt) {
 
     if (it.y > FIELD_H) {
       if (it.kind === "coin" || it.kind === "gold") {
-        streak = 0;
+        streak = expMissStreak(streak); // [v2.2.0] 0, o la metà con "Mano ferma"
         if (!feverActive()) feverMeter = Math.max(0, feverMeter - CONFIG.feverMissLoss);
       }
       return false;

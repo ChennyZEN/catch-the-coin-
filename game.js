@@ -11,7 +11,7 @@
     src/core/    canvas, dom, config, i18n, state, validate, storage, rng  (base: dati e utilità)
     src/render/  sprites, scenery, effects, items, hud, scene     (solo disegno)
     src/audio/   audio                                            (effetti sonori e musica)
-    src/game/    rules (calcoli puri), difficulty, actions, waves, spawn, dash, boss, update  (regole e simulazione)
+    src/game/    rules (calcoli puri), difficulty, actions, waves, spawn, dash, boss, guard, update  (regole e simulazione)
     src/modes/   practice, expedition (+ -levels, -save)                              (Allenamento, Spedizione)
     src/ui/      menu, buttons, pwa                               (schermate e pulsanti)
   [v2.0.0] src/render/boss.js (arena, Re, avvisi, corruzione) viene dopo hud.js;

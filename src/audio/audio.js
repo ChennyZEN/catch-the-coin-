@@ -233,7 +233,7 @@ const bossMusic = { phase: 0, from: null, fadeStart: 0, glitchAt: 0, glitchEnd: 
 const BOSS_FADE_MS = 1400;
 function bossMusicWanted() {
   let ph = 0;
-  if (boss.on) ph = boss.phase;
+  if (boss.on && !bossIsGuard()) ph = boss.phase; // [v2.2.0] con la Sentinella resta la musica di gioco
   else if (mode === "practice" && practice.boss) ph = practice.boss; // conto alla rovescia
   if (!ph) return null;
   const tr = BOSS_TRACKS[ph - 1];

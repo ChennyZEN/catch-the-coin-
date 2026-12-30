@@ -18,6 +18,7 @@ const BOSS_H = 58 * BOSS_SCALE;
 const BOSS_HOME_Y = 150; // centro del boss quando sta in alto
 
 function resetBoss() {
+  boss.kind = "king"; // [v2.2.0] king | guard (la Sentinella, src/game/guard.js)
   boss.on = false;
   boss.hp = 0;
   boss.max = 0;
@@ -54,7 +55,11 @@ function bossPi(arr) {
 }
 // [v2.1.0] durata di un avviso (Ascensione 5: più breve)
 function bossWarnTime(arr) {
-  return bossPi(arr) * (expAsc(5) ? CONFIG.ascBossWarn : 1);
+  return bossPi(arr) * (expAsc(5) ? CONFIG.ascBossWarn : 1) + expWarnAdd(); // [v2.2.0] "Occhio di falco"
+}
+// [v2.2.0] durata della finestra sicura (dono "Fiato corto")
+function bossWindowTime() {
+  return bossPi(CONFIG.bossWindow) + expWindowAdd();
 }
 function bossMaxHp() {
   if (expSoft()) return CONFIG.expXBossHp;
@@ -117,9 +122,10 @@ function bossUpdate(dt) {
 
   // posizione: in alto oscilla piano; nella finestra sicura scende un po' (stremato)
   if (boss.diving === 0) {
-    const homeY = boss.step === "window" ? BOSS_HOME_Y + 22 : BOSS_HOME_Y;
-    const wantX =
-      boss.step === "warn" && boss.attack === "dive"
+    const homeY = (bossIsGuard() ? GUARD_HOME_Y : BOSS_HOME_Y) + (boss.step === "window" ? 22 : 0);
+    const wantX = bossIsGuard()
+      ? guardWantX()
+      : boss.step === "warn" && boss.attack === "dive"
         ? boss.diveX
         : FIELD_W / 2 + Math.sin(boss.hoverT * 0.8) * 70;
     const k = 1 - Math.exp(-(boss.step === "warn" ? 7 : 2.5) * dt);
@@ -136,7 +142,7 @@ function bossUpdate(dt) {
       boss.t -= dt;
       // l'attacco successivo parte solo quando i pipistrelli precedenti sono passati
       if (boss.t <= 0 && !bossActiveBats() && !wavePending) {
-        if (boss.attacksLeft > 0) bossAttack();
+        if (boss.attacksLeft > 0) bossIsGuard() ? guardAttack() : bossAttack();
         else bossWindow();
       }
       break;
@@ -161,9 +167,10 @@ function bossUpdate(dt) {
     case "swarm":
       boss.swarmT -= dt;
       boss.coinT += dt;
-      if (boss.swarmT > 0 && boss.coinT >= bossPi(CONFIG.bossSwarmEvery)) {
+      if (boss.swarmT > 0 && boss.coinT >= (bossIsGuard() ? guardSwarmEvery() : bossPi(CONFIG.bossSwarmEvery))) {
         boss.coinT = 0;
-        bossSwarmBat();
+        if (bossIsGuard()) guardSwarmBat();
+        else bossSwarmBat();
       }
       if (boss.swarmT <= 0 && !bossActiveBats()) bossNext(bossPi(CONFIG.bossGap));
       break;
@@ -175,10 +182,11 @@ function bossUpdate(dt) {
       boss.coinT += dt;
       if (boss.t > 0 && boss.coinT >= bossPi(CONFIG.bossCoinEvery)) {
         boss.coinT = 0;
-        bossWindowCoin();
+        if (bossIsGuard()) guardWindowCoin();
+        else bossWindowCoin();
       }
       if (boss.t <= 0) {
-        boss.attacksLeft = bossPi(CONFIG.bossAttacksPerWindow);
+        boss.attacksLeft = bossIsGuard() ? CONFIG.guardAttacks : bossPi(CONFIG.bossAttacksPerWindow);
         bossNext(bossPi(CONFIG.bossGap));
       }
       break;
@@ -239,10 +247,11 @@ function bossAttack() {
     bossDiveWarn();
   }
 }
-// raffica: uno schema delle ondate classiche con il suo percorso sicuro
+// raffica (del Re e della Sentinella): uno schema delle ondate classiche con il suo percorso sicuro
 function buildBossVolley() {
-  const pool =
-    boss.phase === 2 && !expSoft()
+  const pool = bossIsGuard()
+    ? ["wall", "stairs", "arrow", "pincer"]
+    : boss.phase === 2 && !expSoft()
       ? ["wall", "stairs", "arrow", "snake", "pincer", "checker"]
       : ["wall", "stairs", "arrow", "snake", "pincer"];
   const tier = expSoft() ? 0 : boss.phase === 2 ? 2 : 1; // [v2.1.0] Esploratore: file più distanziate
@@ -314,11 +323,11 @@ function bossDiveStep(dt) {
 // ---- FINESTRA SICURA: piovono monete, ogni moneta raccolta ferisce il Re ----
 function bossWindow() {
   boss.step = "window";
-  boss.t = bossPi(CONFIG.bossWindow);
+  boss.t = bossWindowTime();
   boss.coinT = bossPi(CONFIG.bossCoinEvery); // la prima moneta subito
   boss.coinN = 0;
   SFX.power();
-  bossHint("window");
+  bossHint(bossIsGuard() ? "chase" : "window");
 }
 function bossWindowCoin() {
   useRng(420000 + boss.n * 100 + boss.coinN);
@@ -354,7 +363,7 @@ function bossDamage(kind, cx, cy) {
       });
   // il cambio di fase avviene al passo del boss (qui siamo dentro la raccolta degli oggetti)
   if (boss.hp <= 0) boss.pending = "defeat";
-  else if (boss.phase === 1 && boss.hp <= boss.max * CONFIG.bossPhase2) boss.pending = "phase2";
+  else if (!bossIsGuard() && boss.phase === 1 && boss.hp <= boss.max * CONFIG.bossPhase2) boss.pending = "phase2";
 }
 function bossTransition() {
   boss.phase = 2;
@@ -374,18 +383,19 @@ function bossTransition() {
 }
 function bossDefeated() {
   boss.step = "dying";
-  boss.t = CONFIG.bossDeath;
+  boss.t = bossIsGuard() ? CONFIG.guardDeath : CONFIG.bossDeath;
   boss.diving = 0;
   boss.diveY = 0;
   dissolveField();
-  bannerText = t("boss_down");
-  bannerTimer = CONFIG.bossDeath;
+  bannerText = t(bossIsGuard() ? "guard_down" : "boss_down");
+  bannerTimer = boss.t;
   shake = 16;
   punch = 1;
   hitStop = Math.max(hitStop, CONFIG.hitStopDeath);
   SFX.bossDie();
 }
 function bossFinished() {
+  if (bossIsGuard()) return guardFinished(); // [v2.2.0]
   if (mode === "practice") {
     practice.bossWon = true;
     boss.on = false;

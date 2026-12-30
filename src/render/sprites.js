@@ -15,15 +15,17 @@ function loadImage(src) {
 const IMG = {
   player: loadImage("Assets/player.png"),
   coin: loadImage("Assets/coin.png"),
-  bat: loadImage("Assets/bat.png")
+  bat: loadImage("Assets/bat.png"),
+  darter: loadImage("Assets/bat_darter.png") // [v2.2.0] guizzo
 };
 const SKIN_IMG = { default: IMG.player };
 SKINS.forEach((s) => {
   if (!SKIN_IMG[s.id]) SKIN_IMG[s.id] = loadImage(s.file);
 });
-// [v1.9.3] la striscia Rainbow viene tagliata in fotogrammi separati appena è caricata
+// [v1.9.3] la striscia Rainbow ([v2.2.0] e quella di Void Eclipse) viene tagliata in fotogrammi separati appena è caricata
 // (solo drawImage: nessuna lettura dei pixel, quindi funziona anche da file e in Electron)
 const SKIN_FRAMES = {};
+const SKIN_CELL = 21; // [v2.2.0] lato in px di un fotogramma delle strisce
 SKINS.forEach((s) => {
   if (!s.frames) return;
   const sheet = SKIN_IMG[s.id];
@@ -31,6 +33,8 @@ SKINS.forEach((s) => {
   sheet.onload = () => {
     if (prev) prev();
     try {
+      // [v2.2.0] una striscia di misura sbagliata non si taglia: resta il personaggio base
+      if (sheet.width !== s.frames * SKIN_CELL || sheet.height !== SKIN_CELL) return;
       const fw = Math.floor(sheet.width / s.frames);
       const list = [];
       for (let i = 0; i < s.frames; i++) {
@@ -50,6 +54,14 @@ SKINS.forEach((s) => {
 // si ferma in pausa, nel conto alla rovescia e nella caduta; non usa numeri casuali)
 function rainbowIndex() {
   return Math.floor(Math.max(0, runTime) / RAINBOW_SEC) % RAINBOW.length;
+}
+// [v2.2.0] fotogramma di una skin a striscia. Rainbow segue la sua palette; le altre hanno un tempo per
+// fotogramma (frameSec) e con "movimento ridotto" restano ferme sul primo.
+// Il margine minuscolo assorbe gli arrotondamenti della somma dei passi (0,24 s = 57,6 passi).
+function skinFrameIndex(s) {
+  if (!s.frameSec) return rainbowIndex() % s.frames;
+  if (REDUCED) return 0;
+  return Math.floor(Math.max(0, runTime) / s.frameSec + 1e-9) % s.frames;
 }
 
 function drawSprite(img, x, y, w, h, fallbackColor) {
@@ -100,10 +112,11 @@ function currentSkin() {
   return s && skinUnlocked(s) ? s : SKINS[0];
 }
 function skinImg() {
-  const id = currentSkin().id;
-  const fr = SKIN_FRAMES[id]; // [v1.9.3] Rainbow
-  if (fr && fr.length) return fr[rainbowIndex() % fr.length];
-  return SKIN_IMG[id];
+  const s = currentSkin();
+  if (!s.frames) return SKIN_IMG[s.id];
+  const fr = SKIN_FRAMES[s.id]; // [v1.9.3] Rainbow, [v2.2.0] Void Eclipse
+  // [v2.2.0] striscia mancante o non tagliata: personaggio base, mai la striscia intera
+  return (fr && fr[skinFrameIndex(s)]) || IMG.player;
 }
 function selectSkin(id) {
   const s = SKINS.find((k) => k.id === id);
@@ -137,9 +150,10 @@ function renderSkins() {
 
     let img;
     if (s.frames) {
-      // [v1.9.3] Rainbow: anteprima animata con la striscia come sfondo (CSS, un colore al secondo)
+      // [v1.9.3] anteprima animata con la striscia come sfondo (CSS): Rainbow, [v2.2.0] Void Eclipse
       img = document.createElement("span");
-      img.className = "skin-rainbow";
+      img.className = "skin-strip skin-" + s.id.replace("_", "-");
+      img.setAttribute?.("aria-hidden", "true");
     } else {
       img = document.createElement("img");
       img.src = s.file;
