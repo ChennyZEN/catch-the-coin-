@@ -327,6 +327,7 @@ function shakeMul() {
 function batTint(kind) {
   if (kind === "zig") return settings.colorblind ? "#2d9cff" : "#9bf000";
   if (kind === "fast") return settings.colorblind ? "#ff9f1c" : "#ff1744";
+  if (kind === "hop") return settings.colorblind ? "#ffffff" : "#ff9f1c"; // [v2.2.0] guizzo
   return "#f72585";
 }
 function powerColor(kind) {

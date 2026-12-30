@@ -96,6 +96,39 @@ function drawPowerIcon(c, kind, cx, cy, r) {
   }
 }
 
+// [v2.2.0] guizzo: la corsia d'arrivo è segnata dall'inizio con un cerchio tratteggiato e una freccia
+// (forma e movimento, non solo colore). Il segno sparisce quando il salto è finito.
+function drawHopMark(it) {
+  if (it.y >= CONFIG.hopStart + CONFIG.hopLen) return;
+  const y = it.y + it.size / 2;
+  const from = it.x + it.size / 2;
+  const to = it.hopTo + it.size / 2;
+  const dir = Math.sign(it.hopTo - it.baseX);
+  ctx.save();
+  ctx.strokeStyle = batTint("hop");
+  ctx.fillStyle = batTint("hop");
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.9;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(to, y, it.size * 0.5, 0, Math.PI * 2);
+  ctx.stroke();
+  if (Math.abs(to - from) > it.size * 1.3) {
+    ctx.beginPath();
+    ctx.moveTo(from + dir * it.size * 0.65, y);
+    ctx.lineTo(to - dir * it.size * 0.95, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(to - dir * it.size * 0.6, y);
+    ctx.lineTo(to - dir * it.size * 0.95, y - 6);
+    ctx.lineTo(to - dir * it.size * 0.95, y + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawItem(it) {
   if (it.delay > 0) {
     drawWarningMark(it.x + it.size / 2);
@@ -142,6 +175,7 @@ function drawItem(it) {
   let rot = Math.sin(it.age * 6 + it.phase) * 0.12;
   if (it.kind === "zig") rot += Math.cos(it.age * 3.2 + it.phase) * 0.35;
 
+  if (it.kind === "hop") drawHopMark(it);
   ctx.save();
   if (it.kind === "fast" && !lowFx) {
     for (let i = 3; i >= 1; i--) {
@@ -152,7 +186,8 @@ function drawItem(it) {
   }
   if (it.kind === "zig") setGlow(batTint("zig"), 10);
   if (it.kind === "fast") setGlow(batTint("fast"), 12);
-  drawSpriteFx(IMG.bat, it.x, it.y, it.size, it.size, "#f72585", 1, flap, rot);
+  if (it.kind === "hop") setGlow(batTint("hop"), 10);
+  drawSpriteFx(it.kind === "hop" ? IMG.darter : IMG.bat, it.x, it.y, it.size, it.size, "#f72585", 1, flap, rot);
   // [v1.7.2] "Daltonici": un'onda sotto lo zig-zag (il veloce ha già scia e segnale "!")
   if (settings.colorblind && it.kind === "zig") {
     ctx.shadowBlur = 0;
@@ -264,7 +299,7 @@ function drawNight() {
     const x = it.x + it.size / 2;
     const y = it.y + it.size / 2;
     let col = "255, 214, 10";
-    if (it.bad) col = it.kind === "zig" ? "155, 240, 0" : "255, 40, 80";
+    if (it.bad) col = it.kind === "zig" ? "155, 240, 0" : it.kind === "hop" ? "255, 159, 28" : "255, 40, 80";
     else if (it.power) col = "200, 160, 255";
     const rad = it.bad ? 18 : 15;
     ctx.translate(x, y);
@@ -329,7 +364,7 @@ function drawGroundMarks() {
     const tArr = dy / (fall * it.speedMul);
     if (tArr <= 0 || tArr > 0.8) continue;
     const k = 1 - tArr / 0.8;
-    const cx = it.x + it.size / 2;
+    const cx = (it.kind === "hop" ? it.hopTo : it.x) + it.size / 2; // [v2.2.0] dove arriverà davvero
     const col = batTint(it.kind);
     // colonna di luce che sale dal suolo: si vede anche con la coda dell'occhio
     if (!lowFx) {

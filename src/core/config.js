@@ -184,7 +184,33 @@ const CONFIG = {
   ascBats: 1.25, // 2: più pipistrelli tra gli oggetti (e quindi meno monete)
   ascBossHp: 1.25, // 3: il Re è più resistente
   ascPower: 0.5, // 4: power-up più rari
-  ascBossWarn: 0.85 // 5: gli avvisi del Re durano meno
+  ascBossWarn: 0.85, // 5: gli avvisi del Re durano meno
+
+  // ---- [v2.2.0] Nuove minacce (solo Spedizione) ----
+  // Guizzo: pipistrello che a metà caduta salta nella corsia segnata. Il salto dipende dall'altezza,
+  // non dal tempo: col rallenty rallenta anche lui, e finisce sempre ben sopra il personaggio.
+  hopFromSector: 1, // dal settore 2 (0 = primo)
+  hopChance: 0.18, // quota dei pipistrelli in arrivo
+  expXHopChance: 0.1, // Esploratore
+  hopDist: 96, // px di lato
+  hopStart: 150, // altezza a cui parte il salto
+  hopLen: 130, // px di caduta che dura
+  // Sentinella: mini-boss alla fine del settore 2
+  guardSector: 1,
+  guardHp: 26,
+  expXGuardHp: 16,
+  guardIntro: 2.6, // s di presentazione (nessun pericolo)
+  guardDeath: 1.6,
+  guardAttacks: 2, // uno per tipo prima di ogni finestra sicura
+  guardSwarmEvery: 0.55, // un guizzo ogni...
+  expXGuardEvery: 0.8,
+  guardBonus: 50, // punti
+  // carte nuove
+  expWarnAdd: 0.3, // "Occhio di falco": s in più per ogni avviso
+  expWindowAdd: 0.8, // "Fiato corto": s in più di finestra sicura
+  expNetPx: 8, // "Rete larga": px in più per lato, per ogni carta
+  expAegisTime: 20, // "Egida": s prima che lo scudo torni
+  expPackCombo: 3 // "Patto del branco": monete per ogni gradino di combo (di norma comboStep)
 };
 if (TEST) {
   Object.assign(CONFIG, {

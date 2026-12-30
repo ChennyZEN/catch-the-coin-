@@ -15,7 +15,10 @@ function overlaps(a, b) {
 // ---- SPAWN EQUO E "CORSIA SICURA" ----
 function batBlock(it) {
   const pad = CONFIG.laneMargin + it.amp;
-  return [it.baseX - CONFIG.playerW - pad, it.baseX + it.size + pad];
+  // [v2.2.0] il guizzo occupa la corsia di partenza, quella d'arrivo e lo spazio in mezzo
+  const l = it.kind === "hop" ? Math.min(it.baseX, it.hopTo) : it.baseX;
+  const r = it.kind === "hop" ? Math.max(it.baseX, it.hopTo) : it.baseX;
+  return [l - CONFIG.playerW - pad, r + it.size + pad];
 }
 function hasSafeLane(cand) {
   const maxX = FIELD_W - CONFIG.playerW;
@@ -43,7 +46,7 @@ function freeX(size = CONFIG.itemSize) {
   return rnd() * (FIELD_W - size);
 }
 function makeItem(x, kind) {
-  const bad = kind === "bat" || kind === "zig" || kind === "fast";
+  const bad = kind === "bat" || kind === "zig" || kind === "fast" || kind === "hop";
   const size = kind === "gold" ? CONFIG.goldSize : CONFIG.itemSize;
   const it = {
     kind,
@@ -66,16 +69,30 @@ function makeItem(x, kind) {
     it.baseX = Math.min(FIELD_W - size - it.amp, Math.max(it.amp, x));
     it.x = it.baseX;
   }
+  if (kind === "hop") {
+    // [v2.2.0] lato del salto dal seme; se uscirebbe dal campo salta dall'altra parte
+    const dir = rnd() < 0.5 ? -1 : 1;
+    const to = x + dir * CONFIG.hopDist;
+    it.hopTo = to < 0 || to > FIELD_W - size ? x - dir * CONFIG.hopDist : to;
+  }
   if (bad) it.speedMul *= expBatSpeedMul(); // [v2.0.0] patto dell'avidità (1 fuori dalla Spedizione)
   if (kind === "fast") {
     it.speedMul = CONFIG.fastMul * expBatSpeedMul();
     // [v1.8.0] quando la caduta è rapida l'avviso dura di più: avviso + discesa >= fastWarnTotal
-    const travel = (FIELD_H - 20) / (currentFall() * CONFIG.fastMul);
-    it.delay = Math.max(CONFIG.fastWarning, CONFIG.fastWarnTotal - travel);
+    // [v2.2.0] conta la velocità vera del pipistrello, con Ascensione e patto dell'avidità
+    const travel = (FIELD_H - 20) / (currentFall() * it.speedMul);
+    it.delay = Math.max(CONFIG.fastWarning, CONFIG.fastWarnTotal - travel) + expWarnAdd();
   }
   return it;
 }
+// [v2.2.0] posizione di un guizzo a una certa altezza: dritto, salto morbido, dritto
+function hopX(from, to, y) {
+  const k = Math.max(0, Math.min(1, (y - CONFIG.hopStart) / CONFIG.hopLen));
+  return from + (to - from) * k * k * (3 - 2 * k);
+}
 function pickBatKind() {
+  const hop = expHopChance();
+  if (hop > 0 && rnd() < hop) return "hop"; // [v2.2.0] solo Spedizione: altrove non estrae numeri
   if (curveStage() >= CONFIG.fastFrom && rnd() < CONFIG.fastChance) return "fast";
   if (curveStage() >= CONFIG.zigFrom && rnd() < CONFIG.zigChance) return "zig";
   return "bat";

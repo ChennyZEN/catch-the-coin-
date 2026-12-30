@@ -56,11 +56,19 @@ function hudIcons() {
       kind: "combo",
       color: "#ffd60a",
       // anello = monete verso il moltiplicatore successivo (pieno al massimo)
-      frac: mult >= CONFIG.comboMax ? 1 : (streak % CONFIG.comboStep) / CONFIG.comboStep,
+      frac: mult >= CONFIG.comboMax ? 1 : (streak % comboStepNow()) / comboStepNow(),
       caption: String(streak),
       mult
     });
   if (shield) list.push({ kind: "shield", color: powerColor("shield"), frac: 1, pulse: true });
+  else if (exped.aegisT > 0)
+    // [v2.2.0] "Egida": lo scudo sta tornando, l'anello si riempie
+    list.push({
+      kind: "shield",
+      color: "rgba(76, 201, 240, 0.45)",
+      frac: 1 - exped.aegisT / CONFIG.expAegisTime,
+      caption: exped.aegisT.toFixed(0)
+    });
   if (magnetTimer > 0)
     list.push({
       kind: "magnet",

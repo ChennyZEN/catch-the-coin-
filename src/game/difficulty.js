@@ -87,7 +87,15 @@ function effGoldChance() {
   return expGoldCap(g);
 }
 function comboMultiplier() {
-  return Math.min(CONFIG.comboMax, 1 + Math.floor(streak / CONFIG.comboStep));
+  return Math.min(CONFIG.comboMax, 1 + Math.floor(streak / comboStepNow()));
+}
+// [v2.2.0] monete per ogni gradino di combo (meno col patto del branco)
+function comboStepNow() {
+  return expCount("p_pack") ? CONFIG.expPackCombo : CONFIG.comboStep;
+}
+// [v2.2.0] punti di una moneta prima dei moltiplicatori ("Tocco d'oro": in Frenesia valgono come l'oro)
+function coinPoints(kind) {
+  return kind === "gold" || (expCount("r_midas") && feverActive()) ? CONFIG.goldValue : 1;
 }
 function scoreMult() {
   return comboMultiplier() * (feverActive() ? CONFIG.feverMult : 1);
@@ -154,7 +162,7 @@ function windStrength() {
 }
 function updateWind(dt) {
   // [v2.0.0] patto della tempesta: vento in ogni settore della Spedizione (mai contro il boss)
-  const active = (biomeActive() && theme === 2 && themeFade > 0.5) || expWindAlways();
+  const active = (biomeActive() && theme === 2 && themeFade > 0.5 && !boss.on) || expWindAlways();
   if (!active) {
     windState = "idle";
     windTarget = 0;

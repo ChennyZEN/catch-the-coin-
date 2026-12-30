@@ -62,7 +62,7 @@ function playExpedition(opts) {
   const buf = [];
   let death = null;
   let before = null;
-  const phaseAt = { start: 0, boss: null, p2: null };
+  const phaseAt = { start: 0, boss: null, p2: null, guard: null, guardEnd: null }; // [v2.2.0] + Sentinella
   // impronta della corsa (per il test della frequenza dei frame)
   const seen = new WeakSet();
   let trace = 2166136261;
@@ -79,7 +79,10 @@ function playExpedition(opts) {
       mix(`${it.kind}:${it.x.toFixed(2)}:${Math.round(h.runTime * hz)}|`);
     }
     const b = x.boss;
-    if (b.on && phaseAt.boss === null) phaseAt.boss = h.runTime;
+    const guard = b.on && b.kind === "guard"; // [v2.2.0] la Sentinella non conta come il Re
+    if (guard && phaseAt.guard === null) phaseAt.guard = h.runTime;
+    if (!b.on && phaseAt.guard !== null && phaseAt.guardEnd === null) phaseAt.guardEnd = h.runTime;
+    if (b.on && !guard && phaseAt.boss === null) phaseAt.boss = h.runTime;
     if (b.on && b.phase === 2 && phaseAt.p2 === null) phaseAt.p2 = h.runTime;
     if (!before) return;
     const bh = 30 * h.batBox(), bo = (30 - bh) / 2;
@@ -92,7 +95,7 @@ function playExpedition(opts) {
     if (buf.length > hz * 3) buf.shift();
     if (h.state === "dying" && h.ctx.__endReason === "bat" && !death) {
       death = {
-        where: b.on ? "boss" + b.phase : "sector" + (x.exped.sector + 1),
+        where: guard ? "guard" : b.on ? "boss" + b.phase : "sector" + (x.exped.sector + 1),
         attack: b.on ? b.attack || b.step : null,
         stage: h.stage + 1,
         t: +h.runTime.toFixed(2),
@@ -155,7 +158,7 @@ function playExpedition(opts) {
     sector: x.exped.sector + 1,
     reachedBoss: phaseAt.boss !== null,
     reachedP2: phaseAt.p2 !== null,
-    bossAt: phaseAt.boss, p2At: phaseAt.p2,
+    bossAt: phaseAt.boss, p2At: phaseAt.p2, guardAt: phaseAt.guard, guardEnd: phaseAt.guardEnd,
     bossHp: b.max ? Math.ceil((b.hp / b.max) * 100) : null,
     score: h.score, picks, offers,
     trace: trace.toString(16),
@@ -232,6 +235,10 @@ function finish() {
   const bossDur = bossFights.filter((x) => x.won).map((x) => x.seconds - x.bossAt);
   out.push("");
   out.push(`Scontro con il Re (corse vinte): durata mediana ${bossDur.length ? median(bossDur).toFixed(0) + " s" : "-"}.`);
+  // [v2.2.0] Sentinella: quanti la incontrano, quanti la battono, quanto dura
+  const g = runs.filter((x) => x.guardAt !== null);
+  const gWin = g.filter((x) => x.guardEnd !== null);
+  out.push(`Sentinella: battuta ${pct(gWin.length, g.length)} delle volte (${gWin.length}/${g.length}), durata mediana ${gWin.length ? median(gWin.map((x) => x.guardEnd - x.guardAt)).toFixed(0) + " s" : "-"}.`);
   // controlli
   // [v2.0.1] la durata di una corsa vinta deve restare fra 5 e 7 minuti (obiettivo della 2.0; il bot non conta
   // il tempo delle due scelte di carte, quindi un giocatore vero ci mette un po' di più)

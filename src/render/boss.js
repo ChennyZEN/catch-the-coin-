@@ -5,6 +5,7 @@
    niente lampi dei fulmini, niente strappi dello schermo e corruzione leggera. */
 
 const IMG_BOSS = loadImage("Assets/boss_king.png");
+const IMG_GUARD = loadImage("Assets/boss_sentinel.png"); // [v2.2.0] la Sentinella
 function bossFxFull() {
   return settings.bossFx && !REDUCED && !lowFx;
 }
@@ -270,19 +271,21 @@ function drawBoss() {
   if (!boss.on) return;
   const cx = boss.x;
   const cy = boss.y + boss.diveY;
-  const w = BOSS_W,
-    h = BOSS_H;
+  const guard = bossIsGuard(); // [v2.2.0] stesso disegno del Re, senza aura nera e con il bordo azzurro
+  const img = guard ? IMG_GUARD : IMG_BOSS;
+  const w = guard ? GUARD_W : BOSS_W,
+    h = guard ? GUARD_H : BOSS_H;
   const tired = boss.step === "window";
   const flap = REDUCED
     ? 1
     : 1 - (tired ? 0.03 : 0.08) * Math.abs(Math.sin(gameTime * (tired ? 3 : 7)));
   const dying = boss.step === "dying";
   ctx.save();
-  if (dying) ctx.globalAlpha = Math.max(0, boss.t / CONFIG.bossDeath);
-  drawBossAura(cx, cy, w, h, 1 + boss.corrupt * 0.5);
+  if (dying) ctx.globalAlpha = Math.max(0, boss.t / (guard ? CONFIG.guardDeath : CONFIG.bossDeath));
+  if (!guard) drawBossAura(cx, cy, w, h, 1 + boss.corrupt * 0.5);
   // bordo rosso: il corpo nero resta leggibile sullo sfondo scuro
   if (!lowFx) {
-    ctx.shadowColor = boss.hurt > 0 ? "#ffffff" : "#b0001e";
+    ctx.shadowColor = boss.hurt > 0 ? "#ffffff" : guard ? "#4cc9f0" : "#b0001e";
     ctx.shadowBlur = (boss.hurt > 0 ? 26 : 16) * view.s * view.dpr;
   }
   // fase 2: immagini fantasma rosse e azzurre spostate (corruzione)
@@ -295,14 +298,14 @@ function drawBoss() {
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = dying ? Math.max(0, boss.t / CONFIG.bossDeath) : 1;
   }
-  drawBossSprite(ctx, IMG_BOSS, cx, cy, w, h, flap);
+  drawBossSprite(ctx, img, cx, cy, w, h, flap);
   ctx.shadowBlur = 0;
   ctx.shadowColor = "transparent";
   // lampo bianco quando una moneta lo colpisce
   if (boss.hurt > 0) {
     ctx.globalAlpha = Math.min(0.6, boss.hurt * 2.4);
     ctx.globalCompositeOperation = "lighter";
-    drawBossSprite(ctx, IMG_BOSS, cx, cy, w, h, flap);
+    drawBossSprite(ctx, img, cx, cy, w, h, flap);
     ctx.globalCompositeOperation = "source-over";
   }
   ctx.restore();
@@ -357,9 +360,15 @@ function bossLabel() {
   if (!boss.on) return "";
   if (boss.step === "warn" || (boss.step === "volley" && wavePending))
     return t(
-      boss.attack === "dive" ? "batk_dive" : boss.attack === "swarm" ? "batk_swarm" : "batk_volley"
+      boss.attack === "dive"
+        ? "batk_dive"
+        : boss.attack === "swarm"
+          ? bossIsGuard()
+            ? "batk_hops" // [v2.2.0]
+            : "batk_swarm"
+          : "batk_volley"
     );
-  if (boss.step === "window") return t("batk_window");
+  if (boss.step === "window") return t(bossIsGuard() ? "batk_chase" : "batk_window");
   return "";
 }
 function drawBossHud() {
@@ -373,18 +382,20 @@ function drawBossHud() {
   ctx.textAlign = "center";
   ctx.font = uiFont(13);
   hudText(
-    bossGlitchText(t("boss_hud")), // [v2.0.1] nome corto: in alto c'è poco spazio fra punti e velocità
+    bossGlitchText(t(bossIsGuard() ? "guard_hud" : "boss_hud")), // [v2.0.1] nome corto: in alto c'è poco spazio fra punti e velocità
     FIELD_W / 2,
     24,
     boss.phase === 2 ? "#ff4d6d" : "#ffffff"
   );
   ctx.fillStyle = settings.contrast ? "#000" : "rgba(16, 0, 43, 0.85)";
   ctx.fillRect(x - 2, y - 2, w + 4, hb + 4);
-  ctx.fillStyle = boss.phase === 2 ? "#ff1744" : "#9d4edd";
+  ctx.fillStyle = boss.phase === 2 ? "#ff1744" : bossIsGuard() ? NEON.cyan : "#9d4edd";
   ctx.fillRect(x, y, w * frac, hb);
   // tacca del 25%: dove inizia la fase 2
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(x + w * CONFIG.bossPhase2 - 1, y - 3, 2, hb + 6);
+  if (!bossIsGuard()) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x + w * CONFIG.bossPhase2 - 1, y - 3, 2, hb + 6);
+  }
   ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
   ctx.lineWidth = 1;
   ctx.strokeRect(x - 0.5, y - 0.5, w + 1, hb + 1);

@@ -447,8 +447,9 @@ Object.assign(I18N.en, {
   opt_bossfx: "BOSS EFFECTS",
   bossfx_full: "FULL",
   bossfx_low: "REDUCED",
+  skin_void_eclipse: "Void Eclipse",
   skin_king: "King",
-  skin_locked_king: "Defeat the Bat King",
+  skin_locked_king: "Defeat the Bat King on Standard or higher",
   ach_king_slayer: "The King Has Fallen",
   achd_king_slayer: "Defeat the Bat King in the Expedition.",
   etitle_regicide: "Regicide",
@@ -458,7 +459,7 @@ Object.assign(I18N.en, {
   etitled_pactbound: "Win with at least 2 pacts",
   etitled_kingbane: "Defeat the Bat King 5 times",
   htp_exp:
-    "Expedition: 3 sectors, a card after the first two (gifts, or pacts with a curse), then the Bat King. Catch coins to hurt him. No Dash."
+    "Expedition: 3 sectors, a card after the first two (gifts, or pacts with a curse), the Sentinel at the end of the second, then the Bat King. Catch coins to hurt him. No Dash."
 });
 Object.assign(I18N.it, {
   mode_expedition: "Spedizione",
@@ -559,8 +560,9 @@ Object.assign(I18N.it, {
   opt_bossfx: "EFFETTI DEL BOSS",
   bossfx_full: "PIENI",
   bossfx_low: "RIDOTTI",
+  skin_void_eclipse: "Void Eclipse",
   skin_king: "Re",
-  skin_locked_king: "Sconfiggi il Re dei Pipistrelli",
+  skin_locked_king: "Sconfiggi il Re a Normale o in Ascensione",
   ach_king_slayer: "Il Re è caduto",
   achd_king_slayer: "Sconfiggi il Re dei Pipistrelli nella Spedizione.",
   etitle_regicide: "Regicida",
@@ -570,16 +572,14 @@ Object.assign(I18N.it, {
   etitled_pactbound: "Vinci con almeno 2 patti",
   etitled_kingbane: "Sconfiggi il Re dei Pipistrelli 5 volte",
   htp_exp:
-    "Spedizione: 3 settori, una carta dopo i primi due (doni, o patti con una maledizione), poi il Re dei Pipistrelli. Raccogli monete per ferirlo. Niente Dash."
+    "Spedizione: 3 settori, una carta dopo i primi due (doni, o patti con una maledizione), la Sentinella alla fine del secondo, poi il Re dei Pipistrelli. Raccogli monete per ferirlo. Niente Dash."
 });
 Object.assign(I18N.en, {
-  htp_skins:
-    "Skins: unlock new looks with your total coins (500, 1000, 2000 and 3000) in Customize. Rainbow changes colour every second. The King skin is yours when you defeat the Bat King.",
+  htp_skins: "Skins unlock at 500, 1000, 2000, 3000 and 4000 total coins. Rainbow changes colour every second. Void Eclipse pulses. Defeat the Bat King on Standard or higher for King.",
   htp_keys: "Keys: P pause · M mute · F fullscreen · 1-5 choose a mode · Esc back."
 });
 Object.assign(I18N.it, {
-  htp_skins:
-    "Skin: sblocca nuovi look con le monete totali (500, 1000, 2000 e 3000) in Personalizza. Rainbow cambia colore ogni secondo. La skin del Re è tua quando sconfiggi il Re dei Pipistrelli.",
+  htp_skins: "Skin a 500, 1000, 2000, 3000 e 4000 monete totali. Rainbow cambia colore ogni secondo. Void Eclipse pulsa. Per la skin del Re, sconfiggilo a Normale o in Ascensione.",
   htp_keys: "Tasti: P pausa · M muto · F schermo intero · 1-5 scegli modalità · Esc indietro."
 });
 // [v2.0.1] avvisi di salvataggio (prima erano scritti in storage.js solo in inglese e italiano)
@@ -669,4 +669,63 @@ Object.assign(I18N.it, {
   etitled_asc4: "Sconfiggi il Re dei Pipistrelli ad Ascensione IV",
   etitled_asc5: "Sconfiggi il Re dei Pipistrelli ad Ascensione V",
   htp_exp_levels: "Livelli della Spedizione: Esploratore è più dolce, per le prime corse. Dopo aver battuto il Re a livello Normale si sbloccano le Ascensioni I-V, ognuna con un malus in più e un titolo. La corsa si salva da sola tra un settore e l'altro: chiudi il gioco e riprendi quando vuoi."
+});
+// [v2.2.0] Nuove minacce: guizzi, Sentinella e carte nuove (schede del Codex e suggerimento in welcome.js)
+Object.assign(I18N.en, {
+  card_b_combo: "Steady Hand",
+  cardd_b_combo: "missing a coin halves your combo instead of breaking it",
+  card_b_net: "Wide Net",
+  cardd_b_net: "catch coins and power-ups from a little further to the sides",
+  card_b_eye: "Hawk Eye",
+  cardd_b_eye: "every warning lasts 0.3 s longer (fast bats, waves, bosses)",
+  card_b_spark: "Spark",
+  cardd_b_spark: "start every sector and the King's fight with the Fever bar half full",
+  card_b_window: "Out of Breath",
+  cardd_b_window: "bosses stay exhausted 0.8 s longer",
+  card_r_midas: "Golden Touch",
+  cardd_r_midas: "during Fever every coin is worth 5 points, like a golden one",
+  card_r_aegis: "Aegis",
+  cardd_r_aegis: "get a shield now; when it breaks, it comes back after 20 s",
+  card_p_pack: "Pact of the Pack",
+  cardd_p_pack: "your combo grows every 3 coins instead of 5",
+  cardm_p_pack: "twice as many darters",
+  guard_name: "THE SENTINEL",
+  guard_hud: "THE SENTINEL",
+  guard_down: "THE GATE IS OPEN",
+  batk_hops: "DARTERS",
+  batk_chase: "IT'S EXHAUSTED: CHASE IT!",
+  bhint_guard: "It guards the way to the King: catch coins to hurt it",
+  bhint_gvolley: "A wave: follow the blue lane",
+  bhint_hops: "Darters: they jump to the marked lane",
+  bhint_chase: "Coins fall right under it: follow it",
+  exp_lost_guard: "Stopped by the Sentinel ({p}% left)"
+});
+Object.assign(I18N.it, {
+  card_b_combo: "Mano ferma",
+  cardd_b_combo: "se perdi una moneta la combo si dimezza invece di azzerarsi",
+  card_b_net: "Rete larga",
+  cardd_b_net: "prendi monete e power-up da un po' più lontano, ai lati",
+  card_b_eye: "Occhio di falco",
+  cardd_b_eye: "ogni avviso dura 0,3 s in più (pipistrelli veloci, ondate, boss)",
+  card_b_spark: "Scintilla",
+  cardd_b_spark: "inizi ogni settore e lo scontro con il Re con la Frenesia già a metà",
+  card_b_window: "Fiato corto",
+  cardd_b_window: "i boss restano stremati 0,8 s in più",
+  card_r_midas: "Tocco d'oro",
+  cardd_r_midas: "durante la Frenesia ogni moneta vale 5 punti, come quelle d'oro",
+  card_r_aegis: "Egida",
+  cardd_r_aegis: "ricevi subito uno scudo; quando si rompe, torna dopo 20 s",
+  card_p_pack: "Patto del branco",
+  cardd_p_pack: "la combo sale ogni 3 monete invece di 5",
+  cardm_p_pack: "il doppio dei guizzi",
+  guard_name: "LA SENTINELLA",
+  guard_hud: "LA SENTINELLA",
+  guard_down: "LA VIA È LIBERA",
+  batk_hops: "GUIZZI",
+  batk_chase: "È STREMATA: INSEGUILA!",
+  bhint_guard: "Difende la strada per il Re: raccogli monete per ferirla",
+  bhint_gvolley: "Un'ondata: segui la corsia azzurra",
+  bhint_hops: "Guizzi: saltano nella corsia segnata",
+  bhint_chase: "Le monete cadono sotto di lei: seguila",
+  exp_lost_guard: "Fermato dalla Sentinella (le restava il {p}%)"
 });

@@ -120,20 +120,23 @@ const practice = {
 const exped = {
   seed: 0, // seme della corsa (separato da Daily e Allenamento)
   sector: 0, // settore attuale (0, 1, 2); 3 = arena del boss
-  phase: "run", // run | clear (settore superato) | boss
+  phase: "run", // run | guard ([v2.2.0] Sentinella) | clear (settore superato) | choice | boss
   clearT: 0, // s alla scelta dopo un settore superato
   picks: [], // carte scelte, nell'ordine (id)
   offer: [], // le 3 carte proposte adesso
   choices: 0, // scelte fatte
+  offerV: 2, // [v2.2.0] regole con cui è nata l'offerta (1 = v2.1.0)
   secondUsed: false, // "Ultimo respiro" già consumato
   won: false,
   level: 0, // [v2.1.0] -1 Esploratore, 0 Normale, 1-5 Ascensione
+  aegisT: 0, // [v2.2.0] s al ritorno dello scudo con il dono "Egida" (0 = non sta tornando)
   scoreCarry: 0, // [v2.1.0] mezzo punto in sospeso del patto dell'avidità
   pendingBoss: false, // [v2.1.0] corsa ripresa davanti al Re: lo scontro parte al VIA
   sectorTheme: [0, 1, 3] // ambiente di ogni settore (estratto dal seme all'avvio)
 };
 // [v2.0.0] Re dei Pipistrelli (anche nell'Allenamento del boss)
 const boss = {
+  kind: "king", // [v2.2.0] king | guard (la Sentinella, mini-boss del settore 2)
   on: false,
   hp: 0,
   max: 0,

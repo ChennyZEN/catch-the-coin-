@@ -60,6 +60,7 @@ function loadGame(variantCode) {
         selectMode, startGame, currentFall, currentPlayerSpeed,
         batBox: () => (typeof batHitboxNow === "function" ? batHitboxNow() : CONFIG.batHitbox), // [v1.8.0]
         STEP: typeof STEP === "number" ? STEP : 1 / 60, // versioni senza passo fisso (fino alla v1.7.2)
+        hopX: typeof hopX === "function" ? hopX : null, // [v2.2.0] salto del guizzo (assente prima della v2.2.0)
         setTarget: (v) => { targetX = v; }, CONFIG })`,
     ctx
   );
@@ -89,7 +90,8 @@ function makeBot(skill, rng) {
   function snapshot(h) {
     return h.items.map((it) => ({
       ref: it, kind: it.kind, bad: it.bad, power: it.power, size: it.size, x: it.x, y: it.y,
-      baseX: it.baseX, amp: it.amp, age: it.age, phase: it.phase, delay: it.delay, speedMul: it.speedMul
+      baseX: it.baseX, amp: it.amp, age: it.age, phase: it.phase, delay: it.delay, speedMul: it.speedMul,
+      hopTo: it.hopTo
     }));
   }
 
@@ -164,6 +166,10 @@ function makeBot(skill, rng) {
             bl = o.baseX - o.amp + bo + o.nx;
             br = o.baseX + o.amp + bo + bh + o.nx;
           }
+        } else if (o.kind === "hop" && S.warnSeen && h.hopX) {
+          // [v2.2.0] chi legge i segnali sa in quale corsia salterà; il principiante guarda solo dov'è adesso
+          bl = h.hopX(o.baseX, o.hopTo, o.y + fall * o.speedMul * live) + bo + o.nx;
+          br = bl + bh;
         } else {
           bl = o.x + bo + o.nx;
           br = bl + bh;

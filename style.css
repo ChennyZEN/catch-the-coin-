@@ -1154,15 +1154,27 @@ body.hc #btn-dash.cooling {
 }
 
 /* ---- v1.9.3 ---- */
-/* Skin Rainbow: anteprima a striscia (7 fotogrammi), un colore al secondo */
-.skin-rainbow {
+/* Skin a striscia: Rainbow (7 fotogrammi, un colore al secondo) e [v2.2.0] Void Eclipse (4 fotogrammi
+   da 0,24 s). --strip = animazione della striscia: a scatti, senza interpolazione tra i fotogrammi */
+.skin-strip {
   display: block;
   flex: none;
   width: calc(var(--u) * 12);
   height: calc(var(--u) * 12);
-  background: url("Assets/player_rainbow.png") 0 0 / 700% 100% no-repeat;
+  background-repeat: no-repeat;
+  background-position: 0 0;
   image-rendering: pixelated;
-  animation: rainbow 7s steps(7) infinite;
+  animation: var(--strip);
+}
+.skin-rainbow {
+  --strip: rainbow 7s steps(7) infinite;
+  background-image: url("Assets/player_rainbow.png");
+  background-size: 700% 100%;
+}
+.skin-void-eclipse {
+  --strip: void-eclipse 0.96s steps(4) infinite;
+  background-image: url("Assets/player_void_eclipse.png");
+  background-size: 400% 100%;
 }
 @keyframes rainbow {
   from {
@@ -1172,17 +1184,25 @@ body.hc #btn-dash.cooling {
     background-position-x: 116.667%;
   }
 }
-.skin-card.selected .skin-rainbow {
+@keyframes void-eclipse {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 133.333%;
+  }
+}
+.skin-card.selected .skin-strip {
   animation:
-    rainbow 7s steps(7) infinite,
+    var(--strip),
     bounce 1.6s ease-in-out infinite;
 }
-.skin-card:not(.locked):hover .skin-rainbow {
+.skin-card:not(.locked):hover .skin-strip {
   animation:
-    rainbow 7s steps(7) infinite,
+    var(--strip),
     bounce 0.8s ease-in-out infinite;
 }
-.skin-card.locked .skin-rainbow {
+.skin-card.locked .skin-strip {
   filter: grayscale(1) brightness(0.6);
   animation: none;
 }
